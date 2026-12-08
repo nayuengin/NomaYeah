@@ -28,7 +28,7 @@ nomayeah-mcp [OPTIONS]
 
 ### MCP クライアント設定例
 
-NSIS インストーラーで導入した場合、`nomayeah-mcp.exe` は既定で `%LOCALAPPDATA%\NomaYeah\nomayeah-mcp.exe` に配置されます（Windows ソースビルド時は `target\release\nomayeah-mcp.exe`、macOS ソースビルド時は `target/release/nomayeah-mcp`）。
+NSIS インストーラーで導入した場合、`nomayeah-mcp.exe` は既定で `%LOCALAPPDATA%\NomaYeah\nomayeah-mcp.exe` に配置されます。macOS（Apple Silicon）の `.app` バンドルを `/Applications` へ配置した場合は `/Applications/NomaYeah.app/Contents/MacOS/nomayeah-mcp` を指定してください（Windows ソースビルド時は `target\release\nomayeah-mcp.exe`、macOS ソースビルド時は `target/release/nomayeah-mcp`）。
 
 ```json
 {

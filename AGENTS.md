@@ -28,7 +28,7 @@
   - UI 表示・試聴設定: `%APPDATA%\nayuengin\NomaYeah\ui_prefs.json`
   - 直接編集 Undo ジャーナル: `%LOCALAPPDATA%\nayuengin\NomaYeah\undo\`
   - いずれも環境変数 `NOMAYEAH_DATA_DIR` でルートを上書き可能
-- **対象スコープ・MSRV**: 公式サポート・配布バイナリ（NSIS インストーラー・LGPL 再リンクキット）は Windows 10 (22H2+) / Windows 11 x64（OpenGL 2.0+、標準 Windows フォント `Segoe UI` / `Yu Gothic UI`）。macOS でのソースビルドおよびローカル実行（`cargo build` / `cargo run` / `cargo test`、`/System/Library/Fonts` 実行時読込）も対応（Issue #15）。MSRV は本体 **Rust 1.95**、`xtask/` 単体は **Rust 1.88**
+- **対象スコープ・MSRV**: 公式サポートの中心は Windows 10 (22H2+) / Windows 11 x64（NSIS インストーラー・OpenGL 2.0+・標準 Windows フォント `Segoe UI` / `Yu Gothic UI`）。macOS 12 以降（Apple Silicon / `aarch64-apple-darwin`）向けには ad-hoc 署名・公証なし・ベストエフォート提供の `.app` バンドルアーカイブ（`NomaYeah_<version>_macos-arm64.zip`）およびソースビルド（`cargo build` / `cargo run` / `cargo test`、`/System/Library/Fonts` 実行時読込）に対応（Intel Mac は対象外）。MSRV は本体 **Rust 1.95**、`xtask/` 単体は **Rust 1.88**
 - **サポート方針**: 最新の `main` と直近 3 つの GitHub Release（`1.5.0` 以降）を対象とし、ベストエフォート（SLA なし）。セマンティックバージョニングに従い、破壊的変更はメジャーバージョンでのみ行う。過去版の LGPL 再リンクキット維持のため公開済み Release は削除しない
 
 ---
@@ -62,7 +62,7 @@
 
 1. **同期対象（変更内容に該当するものをすべて同一変更で更新する）**:
    - [`README.md`](README.md) / [`README.en.md`](README.en.md)（概要・現行版数・対応形式・MCP ツール一覧・保存先・ビルド要件／MSRV・リリース資産）
-   - [`docs/`](docs/) 配下の正本ドキュメント（[`docs/MCP_REFERENCE.md`](docs/MCP_REFERENCE.md)、[`docs/WAV_PRESERVATION.md`](docs/WAV_PRESERVATION.md)、[`docs/WINDOWS_RELINK.md`](docs/WINDOWS_RELINK.md)、[`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)、[`docs/TROUBLESHOOTING.md`](docs/TROUBLESHOOTING.md) 等）
+   - [`docs/`](docs/) 配下の正本ドキュメント（[`docs/MCP_REFERENCE.md`](docs/MCP_REFERENCE.md)、[`docs/WAV_PRESERVATION.md`](docs/WAV_PRESERVATION.md)、[`docs/WINDOWS_RELINK.md`](docs/WINDOWS_RELINK.md)、[`docs/MACOS_RELINK.md`](docs/MACOS_RELINK.md)、[`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)、[`docs/TROUBLESHOOTING.md`](docs/TROUBLESHOOTING.md) 等）
    - [`CHANGELOG.md`](CHANGELOG.md)（リリース版数・変更点・既知の制約）
    - [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)（実行時依存が `Cargo.lock` で変わった場合は必ず `cargo xtask notices` で再生成する）
    - ドキュメントサイト（`site/` 配下の HTML / `llms.txt` / `llms-full.txt` / `facts.json` 等。サイト実体が導入された後は、サイトも正本ドキュメントおよび `cargo xtask doc-facts` を単一の生成元・照合元として同期し、正本と乖離した手修正を残さない）
@@ -96,10 +96,12 @@ cargo xtask doc-facts
 cargo xtask notices
 cargo xtask notices --check
 
-# パス無し配布ビルド・個人パス監査・NSIS インストーラー生成・LGPL 再リンクキット生成・リリース事前検証
+# パス無し配布ビルド・個人パス監査・Windows/macOS バンドル生成・LGPL 再リンクキット生成・リリース事前検証
 cargo xtask dist-build
 cargo xtask audit-paths --check-pe <dir-or-exe>
 cargo xtask bundle
+cargo xtask bundle-macos
+cargo xtask verify-macos-bundle --zip <path> --expected-version <X.Y.Z>
 cargo xtask relink-kit --source-ref HEAD
 cargo xtask release --tag vX.Y.Z --validate-only
 ```
@@ -126,7 +128,7 @@ cargo xtask release --tag vX.Y.Z --validate-only
      - 外部依存・別 Issue・オーナー判断待ちのものは `Status: Blocked` を付与する（オーナー判断が要る場合は `Status: Needs Human` も併用する）。
 4. **重複・スコープ外判定**
    - 既存 Issue と重複する場合は参照元を示して `Close: Duplicate` を付与しクローズする。
-   - 対象スコープ（Windows x64 公式配布・macOS ソースビルド対応等）外の要望（他 OS、macOS 配布インストーラー等）は丁寧に受け止めつつ、オーナー判断なしに実装を約束しない。判断が必要な場合は `Status: Needs Human` を付け、対象外と確定したものは `Close: Wontfix`（誤報・前提誤り等は `Close: Invalid`）とする。
+   - 対象スコープ（Windows x64 公式配布・macOS Apple Silicon ベストエフォート配布＆ソースビルド）外の要望（Intel Mac 配布、Apple 公証付き DMG、他 OS 等）は丁寧に受け止めつつ、オーナー判断なしに実装を約束しない。判断が必要な場合は `Status: Needs Human` を付け、対象外と確定したものは `Close: Wontfix`（誤報・前提誤り等は `Close: Invalid`）とする。
 
 ---
 
@@ -135,15 +137,15 @@ cargo xtask release --tag vX.Y.Z --validate-only
 AI メンテナは PR をレビューする際、以下をすべて確認する。PR での AI 利用申告を確認したら `PR: AI Authored` の付与状態を整え、レビュー完了時に `PR: AI Reviewed` を付与する。[`.github/CODEOWNERS`](.github/CODEOWNERS) に列挙された重要パスに触れる PR や判断に迷う PR には `Status: Needs Human` を付与し、`@nayuengin` の確認・判断へエスカレーションする。
 
 1. **CI・品質ゲートの全通過**:
-   - `.github/workflows/ci.yml`（必須チェック `Verify (Windows MSVC)`: `cargo xtask verify` と同等の全 11 ゲート — `stack-policy` / `docs-sync` / `third-party-notices` / アプリ＆`xtask` の `fmt`・`clippy --all-targets --all-features -D warnings`・`test`・`cargo deny` を並列 Windows MSVC ジョブで検証し `Verify (Windows MSVC)` で集約）が緑であること。
+   - `.github/workflows/ci.yml`（必須チェック `Verify (Windows MSVC)`: `cargo xtask verify` と同等の全 11 ゲートを並列 Windows MSVC ジョブで検証し集約。加えて `macos-arm64` ジョブで Apple Silicon ビルド・テスト・バンドル署名検証・LGPL 再リンク検証を実施）が緑であること。
 2. **技術契約と信頼境界**: 2 節の 5 契約および [`docs/WAV_PRESERVATION.md`](docs/WAV_PRESERVATION.md)・[`docs/MCP_REFERENCE.md`](docs/MCP_REFERENCE.md)・[`SECURITY.md`](SECURITY.md) の信頼境界を破っていないこと。
 3. **CODEOWNERS と重要パスの確認**:
    - [`.github/CODEOWNERS`](.github/CODEOWNERS) は重要パスの所有情報（および外部 PR 時の通知先）として管理しており、GitHub のマージ条件としての Code Owner レビュー必須は設けない。
-   - `.github/workflows/`、`SECURITY.md`、`AGENTS.md`、`deny.toml`、`src/audio/`、`src/mcp/guard.rs`、`src/mcp/plans.rs`、`src/metadata/edit.rs`、`src/metadata/artwork.rs`、`src/selection.rs`、`assets/nsis/`、`licenses/`、`xtask/src/dist_build.rs`、`xtask/src/bundle.rs`、`xtask/src/release/`、`xtask/src/verify.rs`、`xtask/src/stack_policy.rs`、`xtask/src/fs_safety.rs` 等の重要パスに変更がある場合（`.github/labeler.yml` でも自動付与される）、`Status: Needs Human` を付与してオーナー（`@nayuengin`）へ確認・判断をエスカレーションする。
+   - `.github/workflows/`、`SECURITY.md`、`AGENTS.md`、`deny.toml`、`src/audio/`、`src/mcp/guard.rs`、`src/mcp/plans.rs`、`src/metadata/edit.rs`、`src/metadata/artwork.rs`、`src/selection.rs`、`assets/nsis/`、`licenses/`、`xtask/src/dist_build.rs`、`xtask/src/bundle.rs`、`xtask/src/macos_bundle.rs`、`xtask/src/release/`、`xtask/src/verify.rs`、`xtask/src/stack_policy.rs`、`xtask/src/fs_safety.rs` 等の重要パスに変更がある場合（`.github/labeler.yml` でも自動付与される）、`Status: Needs Human` を付与してオーナー（`@nayuengin`）へ確認・判断をエスカレーションする。
 4. **テスト・文書同期・依存告知の整合性**:
    - 不具合修正には回帰テスト、UI 変更には `egui_kittest` テスト＋実ウィンドウ目視確認、音声処理変更には [`docs/WAV_PRESERVATION.md`](docs/WAV_PRESERVATION.md) §5 の回帰テストが含まれること。
    - 3 節の同期ルールに従い、利用者向け情報が変わる変更では `README.md` / `README.en.md` / `docs/*` / `CHANGELOG.md` / `THIRD_PARTY_NOTICES.md` /（存在時は）`site/` が同一 PR で更新され、`cargo xtask docs-sync` と `cargo xtask notices --check` が通っていること。
-   - 依存関係の自動更新は Renovate（[`.github/renovate.json`](.github/renovate.json) および Dependency Dashboard Issue）で管理する。Renovate の Cargo 更新 PR で静的リンクされる Windows 実行時クレートが変わった場合、CI の `third-party-notices` ゲートを通すため AI メンテナが `cargo xtask notices` で `THIRD_PARTY_NOTICES.md` を再生成して対象 PR ブランチへ反映する。major・Cargo `0.x` 破壊的更新・`eframe`/`egui` スタック・LGPL `mp3lame-*`・`xtask` の `zip` は自動マージせず精査（必要に応じ `Status: Needs Human`）する。
+   - 依存関係の自動更新は Renovate（[`.github/renovate.json`](.github/renovate.json) および Dependency Dashboard Issue）で管理する。Renovate の Cargo 更新 PR で静的リンクされる Windows / macOS 実行時クレートが変わった場合、CI の `third-party-notices` ゲートを通すため AI メンテナが `cargo xtask notices` で `THIRD_PARTY_NOTICES.md` を再生成して対象 PR ブランチへ反映する。major・Cargo `0.x` 破壊的更新・`eframe`/`egui` スタック・LGPL `mp3lame-*`・`xtask` の `zip` は自動マージせず精査（必要に応じ `Status: Needs Human`）する。
 5. **AI 開発方針の遵守（全面許容・PR 開示必須）**:
    - 本リポジトリは AI によるコーディングを全面的に許容・歓迎する。
    - ただし、PR テンプレートの **AI Assistance Disclosure** に「使用した AI（ツール・モデル名）」と「担当範囲」が明記されており、説明と実 diff が一致していること、かつ投稿者による理解とローカル検証が完了していることを確認する。AI による作成・主要生成を含む PR には `PR: AI Authored` ラベルを付与する。
@@ -164,7 +166,7 @@ AI メンテナは PR をレビューする際、以下をすべて確認する�
 
 ## 7. リリース手順
 
-公開リリースの配布物は承認済み公開リポジトリ `nayuengin/noma-yeah` に対して `vX.Y.Z` タグで公開し、NSIS インストーラー（`NomaYeah_<version>_x64-setup.exe`）と同一タグの LGPL 再リンクキット（`v<version>-lgpl-relink-kit.zip`）の 2 資産を必ず揃える。過去版の LGPL 再リンク権を損なわないため、公開済み Release の自動削除（剪定）は行わない。
+公開リリースの配布物は承認済み公開リポジトリ `nayuengin/noma-yeah` に対して `vX.Y.Z` タグで公開し、Windows NSIS インストーラー（`NomaYeah_<version>_x64-setup.exe`）、macOS Apple Silicon 用アプリバンドルアーカイブ（`NomaYeah_<version>_macos-arm64.zip`、ad-hoc 署名・公証なし・ベストエフォート提供）、および同一タグの Windows / macOS 共通 LGPL 再リンクキット（`v<version>-lgpl-relink-kit.zip`）の 3 資産を揃える（Windows ローカル単体実行時は既存どおり 2 資産経路を維持）。過去版の LGPL 再リンク権を損なわないため、公開済み Release の自動削除（剪定）は行わない。
 
 1. **リリース準備 PR（AI 実施可・PR 経由＋必須ステータスチェック全通過でマージ）**:
    - `Cargo.toml`（および `Cargo.lock`）のバージョンを更新し、必要に応じて `cargo xtask notices` で `THIRD_PARTY_NOTICES.md` を再生成する。
@@ -172,7 +174,7 @@ AI メンテナは PR をレビューする際、以下をすべて確認する�
    - `cargo xtask verify`（全 11 ゲート）がすべて通ることを確認する。
 2. **タグ作成とリリースビルド・公開（オーナー判断・実行）**:
    - オーナーの確認・明示指示のうえ、バージョン一致のタグ `vX.Y.Z` を push する。
-   - クリーンな `vX.Y.Z` タグから Windows ローカルで `cargo xtask release --tag vX.Y.Z`（事前確認には `--validate-only` / `--no-upload`）または `.github/workflows/release.yml`（`v[0-9]+.[0-9]+.[0-9]+` タグ push による自動起動、または `workflow_dispatch`［タグ一意確定時は `tag` 入力省略可、既定 `publish: false` でドライラン確認後に `publish: true`］；いずれも公開前に読み取り専用 `prepare` ジョブの `--no-upload` ドライラン検証を必ず通過し、`publish` ジョブのみ `environment: release`・`contents: write` で公開）を実行する。内部の `cargo xtask bundle` は `[profile.dist]`＋動的 `--remap-path-prefix`・`/PDBALTPATH:%_PDB%`・`+crt-static` で両 EXE をビルドし、ビルド機の個人パス 0 件・静的 CRT・ベア PDB 名および `legal/`・生成インストーラーの個人パス 0 件を自動検証する（通常の開発ビルド `cargo run` / `cargo build --release` とは `target/dist/` で分離）。
+   - クリーンな `vX.Y.Z` タグから `.github/workflows/release.yml`（`v[0-9]+.[0-9]+.[0-9]+` タグ push による自動起動、または `workflow_dispatch`［タグ一意確定時は `tag` 入力省略可、既定 `publish: false` でドライラン確認後に `publish: true`］；いずれも公開前に読み取り専用の Windows `prepare` ドライランと macOS `prepare-macos` ビルド・検証ジョブを必ず通過し、`publish` ジョブのみ `environment: release`・`contents: write` で 3 資産を原子的に公開）または Windows ローカルで `cargo xtask release --tag vX.Y.Z`（事前確認には `--validate-only` / `--no-upload`）を実行する。内部の `cargo xtask bundle` / `cargo xtask bundle-macos` は `[profile.dist]`＋動的 `--remap-path-prefix`（Windows は `/PDBALTPATH:%_PDB%`・`+crt-static`、macOS は Apple Clang `-ffile-prefix-map`）で両バイナリをビルドし、ビルド機の個人パス 0 件およびバイナリ衛生を自動検証する（通常の開発ビルド `cargo run` / `cargo build --release` とは `target/dist/` で分離）。
    - 任意の展開ツリーや個別バイナリの事後検査には `cargo xtask audit-paths [--allow-third-party-users] [--check-pe] <path>...` を使用する。
    - GitHub 自動生成リリースノートは [`.github/release.yml`](.github/release.yml) のカテゴリ分類を使用する。
 

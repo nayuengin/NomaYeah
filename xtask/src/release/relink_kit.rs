@@ -25,6 +25,7 @@ const ZIP_MIN_EPOCH: i64 = 315_532_800;
 const ZIP_MAX_EPOCH: i64 = 4_354_819_198;
 
 const UNIX_REGULAR_FILE_MODE: u32 = 0o100644;
+const UNIX_EXECUTABLE_FILE_MODE: u32 = 0o100755;
 const UNIX_FILE_TYPE_MASK: u32 = 0o170000;
 const UNIX_S_IFREG: u32 = 0o100000;
 
@@ -703,7 +704,9 @@ pub fn write_manifest(kit_root: &Path) -> Result<(), String> {
     })
 }
 
-/// Creates a deterministic DEFLATE level-9 ZIP archive with UNIX `0o100644` regular-file attributes,
+/// Creates a deterministic DEFLATE level-9 ZIP archive with UNIX regular-file attributes
+/// (`0o100755` for POSIX shebang `#!` scripts such as LAME's `configure` / autotools helpers so
+/// macOS/Unix relinking works out of the box after unzip, and `0o100644` for all other files),
 /// `create_system == 3`, fixed UTC timestamp, and POSIX UTF-8 sorted entries (no directory entries).
 pub fn zip_deterministically(source: &Path, output: &Path, epoch: i64) -> Result<(), String> {
     fs_safety::validate_tree(source, "relink kit staging")?;
@@ -711,11 +714,10 @@ pub fn zip_deterministically(source: &Path, output: &Path, epoch: i64) -> Result
 
     let files = collect_sorted_regular_files(source)?;
     let dt = epoch_to_zip_datetime(epoch)?;
-    let options = SimpleFileOptions::default()
+    let base_options = SimpleFileOptions::default()
         .compression_method(CompressionMethod::Deflated)
         .compression_level(Some(9))
         .system(System::Unix)
-        .external_attributes(UNIX_REGULAR_FILE_MODE << 16)
         .last_modified_time(dt);
 
     let file = File::create(output).map_err(|error| {
@@ -727,6 +729,8 @@ pub fn zip_deterministically(source: &Path, output: &Path, epoch: i64) -> Result
     let mut writer = ZipWriter::new(BufWriter::new(file));
 
     for (relative, full_path) in files {
+        let mode = deterministic_unix_file_mode(&full_path)?;
+        let options = base_options.external_attributes(mode << 16);
         writer.start_file(&relative, options).map_err(|error| {
             format!(
                 "cannot start ZIP entry `{relative}` in {}: {error}",
@@ -756,6 +760,30 @@ pub fn zip_deterministically(source: &Path, output: &Path, epoch: i64) -> Result
         )
     })?;
     Ok(())
+}
+
+/// Returns `0o100755` for POSIX shebang (`#!`) scripts so autotools scripts (`configure`,
+/// `config.sub`, `config.guess`, `install-sh`, etc.) remain executable across Windows/macOS builds,
+/// and `0o100644` for all other regular files.
+fn deterministic_unix_file_mode(path: &Path) -> Result<u32, String> {
+    let mut file = File::open(path).map_err(|error| {
+        format!(
+            "cannot inspect staging file header ({}): {error}",
+            path.display()
+        )
+    })?;
+    let mut header = [0u8; 2];
+    let read_len = file.read(&mut header).map_err(|error| {
+        format!(
+            "cannot read staging file header ({}): {error}",
+            path.display()
+        )
+    })?;
+    if read_len == 2 && header == *b"#!" {
+        Ok(UNIX_EXECUTABLE_FILE_MODE)
+    } else {
+        Ok(UNIX_REGULAR_FILE_MODE)
+    }
 }
 
 /// Verifies a relink kit ZIP by checking the raw Central Directory for duplicates and scanning
@@ -1167,7 +1195,7 @@ pub fn build_relink_kit(
         "NomaYeah LGPL relink kit\n\
          Application source ref: {source_ref}\n\
          application-source is the unmodified release source; relink-workspace adds only local Cargo patches.\n\
-         Verify SHA256SUMS.txt, then read legal/docs/WINDOWS_RELINK.md.\n"
+         Verify SHA256SUMS.txt, then read legal/docs/WINDOWS_RELINK.md (Windows) or legal/docs/MACOS_RELINK.md (macOS).\n"
     );
     fs::write(kit_root.join("README.txt"), readme.as_bytes()).map_err(|error| {
         format!(
@@ -1204,7 +1232,7 @@ fn ensure_safe_output_dir(dir: &Path) -> Result<(), String> {
                 ancestor.display()
             )
         })?;
-        if fs_safety::is_link_like(&metadata) {
+        if fs_safety::is_untrusted_link_like(ancestor, &metadata) {
             return Err(format!(
                 "relink kit output path contains a symlink or reparse point: {}",
                 ancestor.display()
@@ -1802,6 +1830,31 @@ mod tests {
             ),
             (1980, 1, 1, 0, 0, 0)
         );
+    }
+
+    #[test]
+    fn zip_sets_executable_unix_mode_for_posix_shebang_scripts() {
+        let temp = TempDir::new().unwrap();
+        let kit = temp.path().join("kit");
+        fs::create_dir_all(kit.join("lame-3.100")).unwrap();
+        fs::write(kit.join("lame-3.100/configure"), b"#!/bin/sh\necho ok\n").unwrap();
+        fs::write(kit.join("lame-3.100/README"), b"plain text\n").unwrap();
+        write_manifest(&kit).unwrap();
+
+        let archive_path = temp.path().join("scripts.zip");
+        zip_deterministically(&kit, &archive_path, 1_700_000_000).unwrap();
+        verify_archive(&archive_path).unwrap();
+
+        let mut archive = ZipArchive::new(File::open(&archive_path).unwrap()).unwrap();
+        let configure = archive.by_name("lame-3.100/configure").unwrap();
+        assert_eq!(
+            configure.external_attributes() >> 16,
+            UNIX_EXECUTABLE_FILE_MODE
+        );
+        drop(configure);
+
+        let readme = archive.by_name("lame-3.100/README").unwrap();
+        assert_eq!(readme.external_attributes() >> 16, UNIX_REGULAR_FILE_MODE);
     }
 
     #[test]

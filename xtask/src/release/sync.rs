@@ -14,7 +14,7 @@ use crate::release::contract::{
 };
 use crate::{fs_safety, gh_command, repo_root};
 
-const USAGE: &str = "usage: cargo xtask sync-assets <prepare|verify> --repo <owner/repo> --tag <tag> [--release-id <id>] [--asset-dir <dir>]";
+const USAGE: &str = "usage: cargo xtask sync-assets <prepare|verify> --repo <owner/repo> --tag <tag> [--release-id <id>] [--asset-dir <dir>] [--expected-count <2|3>]";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SyncAction {
@@ -29,6 +29,7 @@ pub struct SyncOptions {
     pub tag: String,
     pub release_id: Option<i64>,
     pub asset_dir: PathBuf,
+    pub expected_count: usize,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -151,19 +152,21 @@ pub fn run(args: &[&str]) -> Result<(), String> {
     let options = parse_args(args, &root)?;
     let mut api = GhReleaseAssetApi::new();
     match options.action {
-        SyncAction::Prepare => prepare_release_assets(
+        SyncAction::Prepare => prepare_release_assets_with_count(
             &options.repo,
             &options.tag,
             &options.asset_dir,
             &mut api,
             options.release_id,
+            options.expected_count,
         ),
-        SyncAction::Verify => verify_release_assets(
+        SyncAction::Verify => verify_release_assets_with_count(
             &options.repo,
             &options.tag,
             &options.asset_dir,
             &mut api,
             options.release_id,
+            options.expected_count,
         ),
     }
 }
@@ -183,6 +186,7 @@ pub fn parse_args(args: &[&str], root: &Path) -> Result<SyncOptions, String> {
     let mut tag: Option<String> = None;
     let mut release_id: Option<i64> = None;
     let mut asset_dir: Option<PathBuf> = None;
+    let mut expected_count: usize = EXPECTED_ASSET_COUNT;
 
     let mut index = 0;
     while index < rest.len() {
@@ -227,6 +231,22 @@ pub fn parse_args(args: &[&str], root: &Path) -> Result<SyncOptions, String> {
                 asset_dir = Some(PathBuf::from(value));
                 index += 2;
             }
+            "--expected-count" => {
+                let value = rest
+                    .get(index + 1)
+                    .ok_or_else(|| format!("missing value for --expected-count\n{USAGE}"))?;
+                let parsed = value.parse::<usize>().map_err(|_| {
+                    format!("--expected-count must be an integer, got `{value}`\n{USAGE}")
+                })?;
+                if parsed != EXPECTED_ASSET_COUNT && parsed != EXPECTED_ASSET_COUNT + 1 {
+                    return Err(format!(
+                        "--expected-count must be {EXPECTED_ASSET_COUNT} or {}, got {parsed}\n{USAGE}",
+                        EXPECTED_ASSET_COUNT + 1
+                    ));
+                }
+                expected_count = parsed;
+                index += 2;
+            }
             "--help" | "-h" => return Err(USAGE.to_owned()),
             other => return Err(format!("unknown argument `{other}`\n{USAGE}")),
         }
@@ -248,6 +268,7 @@ pub fn parse_args(args: &[&str], root: &Path) -> Result<SyncOptions, String> {
         tag,
         release_id,
         asset_dir,
+        expected_count,
     })
 }
 
@@ -259,7 +280,10 @@ pub fn validate_repo_and_tag(repo: &str, tag: &str) -> Result<(), String> {
 
 /// Inspects `asset_dir` for the exact expected local release asset count, rejecting links and
 /// zero-byte files, and returns `filename -> (size, "sha256:<hex>")`.
-pub fn local_assets(asset_dir: &Path) -> Result<BTreeMap<String, (u64, String)>, String> {
+pub fn local_assets_with_count(
+    asset_dir: &Path,
+    expected_count: usize,
+) -> Result<BTreeMap<String, (u64, String)>, String> {
     fs_safety::validate_tree(asset_dir, "local release assets")?;
     let mut entries: Vec<(String, PathBuf)> = Vec::new();
     let dir_entries = fs::read_dir(asset_dir).map_err(|error| {
@@ -285,9 +309,9 @@ pub fn local_assets(asset_dir: &Path) -> Result<BTreeMap<String, (u64, String)>,
     }
     entries.sort_by(|a, b| a.0.cmp(&b.0));
 
-    if entries.len() != EXPECTED_ASSET_COUNT {
+    if entries.len() != expected_count {
         return Err(format!(
-            "local release asset count must be exactly {EXPECTED_ASSET_COUNT}, found {}",
+            "local release asset count must be exactly {expected_count}, found {}",
             entries.len()
         ));
     }
@@ -388,6 +412,7 @@ pub fn parse_remote_assets(
 
 /// Deletes any remote release asset that is unexpected (not matching local normalized names)
 /// or incomplete (`state != "uploaded"`, `size == 0`, or missing valid SHA-256 digest).
+#[cfg(test)]
 pub fn prepare_release_assets(
     repo: &str,
     tag: &str,
@@ -395,8 +420,19 @@ pub fn prepare_release_assets(
     api: &mut impl ReleaseAssetApi,
     release_id: Option<i64>,
 ) -> Result<(), String> {
+    prepare_release_assets_with_count(repo, tag, asset_dir, api, release_id, EXPECTED_ASSET_COUNT)
+}
+
+pub fn prepare_release_assets_with_count(
+    repo: &str,
+    tag: &str,
+    asset_dir: &Path,
+    api: &mut impl ReleaseAssetApi,
+    release_id: Option<i64>,
+    expected_count: usize,
+) -> Result<(), String> {
     validate_repo_and_tag(repo, tag)?;
-    let expected = local_assets(asset_dir)?;
+    let expected = local_assets_with_count(asset_dir, expected_count)?;
     let expected_normalized_names: HashSet<String> = expected
         .keys()
         .map(|name| github_normalized_name(name))
@@ -420,6 +456,7 @@ pub fn prepare_release_assets(
 
 /// Verifies that the remote release contains the exact expected number of uploaded, non-empty
 /// assets whose normalized names, byte sizes, and SHA-256 digests match `asset_dir`.
+#[cfg(test)]
 pub fn verify_release_assets(
     repo: &str,
     tag: &str,
@@ -427,8 +464,19 @@ pub fn verify_release_assets(
     api: &mut impl ReleaseAssetApi,
     release_id: Option<i64>,
 ) -> Result<(), String> {
+    verify_release_assets_with_count(repo, tag, asset_dir, api, release_id, EXPECTED_ASSET_COUNT)
+}
+
+pub fn verify_release_assets_with_count(
+    repo: &str,
+    tag: &str,
+    asset_dir: &Path,
+    api: &mut impl ReleaseAssetApi,
+    release_id: Option<i64>,
+    expected_count: usize,
+) -> Result<(), String> {
     validate_repo_and_tag(repo, tag)?;
-    let expected = local_assets(asset_dir)?;
+    let expected = local_assets_with_count(asset_dir, expected_count)?;
     let mut expected_normalized: BTreeMap<String, (u64, String)> = BTreeMap::new();
     for (name, metadata) in &expected {
         let normalized = github_normalized_name(name);
@@ -458,14 +506,12 @@ pub fn verify_release_assets(
         actual_normalized.insert(github_normalized_name(&asset.name), (asset.size, digest));
     }
 
-    if actual.len() != EXPECTED_ASSET_COUNT || actual_normalized != expected_normalized {
+    if actual.len() != expected_count || actual_normalized != expected_normalized {
         return Err(format!(
             "remote release asset mismatch: expected={expected_normalized:?}, actual={actual_normalized:?}"
         ));
     }
-    println!(
-        "Verified exactly {EXPECTED_ASSET_COUNT} size- and SHA-256-matched GitHub Release assets"
-    );
+    println!("Verified exactly {expected_count} size- and SHA-256-matched GitHub Release assets");
     Ok(())
 }
 

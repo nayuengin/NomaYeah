@@ -20,6 +20,9 @@ use crate::{fs_safety, repo_root, tool_command};
 /// Dedicated Cargo profile name for pathless distribution artifacts.
 pub const DIST_PROFILE: &str = "dist";
 
+/// Minimum macOS deployment target for Apple Silicon (`aarch64-apple-darwin`) distribution builds.
+pub const MACOS_MIN_SYSTEM_VERSION: &str = "12.0";
+
 /// Public publisher identifiers that are intentionally present in shipped binaries and legal
 /// resources (e.g. `LegalCopyright`, `%APPDATA%\nayuengin\NomaYeah`, repository URLs).
 /// Matches of the local build username that lie strictly inside one of these public identifiers
@@ -66,7 +69,7 @@ impl DistEnv {
         let local_app_data = env_path("LOCALAPPDATA");
         let app_data = env_path("APPDATA");
         let temp = env_path("TEMP");
-        let tmp = env_path("TMP");
+        let tmp = env_path("TMP").or_else(|| env_path("TMPDIR"));
 
         let default_home = user_profile.as_ref().or(home.as_ref());
         let cargo_home =
@@ -78,8 +81,7 @@ impl DistEnv {
         let username = env_non_empty_string("USERNAME")
             .or_else(|| env_non_empty_string("USER"))
             .or_else(|| {
-                user_profile
-                    .as_ref()
+                default_home
                     .and_then(|dir| dir.file_name())
                     .and_then(|name| name.to_str())
                     .map(str::trim)
@@ -130,10 +132,17 @@ pub struct AuditPolicy {
 }
 
 impl AuditPolicy {
-    /// Strict policy for first-party distributed executables (`nomayeah.exe`, `nomayeah-mcp.exe`).
+    /// Strict policy for first-party Windows distributed executables (`nomayeah.exe`, `nomayeah-mcp.exe`).
     pub const FIRST_PARTY_EXE: Self = Self {
         fail_on_generic_users_path: true,
         check_pe_hygiene: true,
+    };
+
+    /// Strict policy for first-party macOS distributed Mach-O executables (`nomayeah`, `nomayeah-mcp`).
+    #[cfg(any(target_os = "macos", test))]
+    pub const FIRST_PARTY_MACOS_BIN: Self = Self {
+        fail_on_generic_users_path: true,
+        check_pe_hygiene: false,
     };
 
     /// Policy for legal documents, outer NSIS installer wrapper, or directories containing
@@ -590,6 +599,129 @@ pub fn build_dist_binaries(root: &Path) -> Result<DistBuildResult, String> {
     })
 }
 
+/// Builds both GUI (`nomayeah`) and MCP (`nomayeah-mcp`) under `[profile.dist]` on macOS
+/// (`aarch64-apple-darwin`) with dynamic path remapping and `MACOSX_DEPLOYMENT_TARGET`, then runs
+/// fail-closed host-path and identity hygiene audits on both Mach-O binaries.
+#[cfg(target_os = "macos")]
+pub fn build_macos_dist_binaries(root: &Path) -> Result<DistBuildResult, String> {
+    if !cfg!(target_os = "macos") {
+        return Err("macOS distribution builds are supported on macOS only".to_owned());
+    }
+    if std::env::consts::ARCH != "aarch64" {
+        return Err(format!(
+            "macOS distribution builds require Apple Silicon (aarch64-apple-darwin), found arch `{}`",
+            std::env::consts::ARCH
+        ));
+    }
+
+    let manifest_path = root.join("Cargo.toml");
+    let contract = bundle::validate_packager_manifest(root, &manifest_path)?;
+    validate_dist_profile(&manifest_path)?;
+
+    let env = DistEnv::detect(root)?;
+    let remap_rules = build_remap_rules(&env);
+    let flags = build_rustflags_list(&env, false);
+    let encoded_flags = encode_rustflags(&flags)?;
+    let c_prefix_flags = build_c_prefix_map_cflags(&remap_rules);
+
+    eprintln!(
+        "==> building pathless macOS arm64 distribution binaries (cargo build --profile {DIST_PROFILE} --locked; {} path remap rules, MACOSX_DEPLOYMENT_TARGET={MACOS_MIN_SYSTEM_VERSION})",
+        remap_rules.len()
+    );
+    let mut cmd = tool_command("cargo");
+    cmd.args([
+        "build",
+        "--profile",
+        DIST_PROFILE,
+        "--locked",
+        "--manifest-path",
+    ])
+    .arg(&manifest_path)
+    .env_remove("RUSTFLAGS")
+    .env("CARGO_ENCODED_RUSTFLAGS", &encoded_flags)
+    .env("MACOSX_DEPLOYMENT_TARGET", MACOS_MIN_SYSTEM_VERSION)
+    .current_dir(root);
+    if !c_prefix_flags.is_empty() {
+        let merged_cflags = match std::env::var("CFLAGS") {
+            Ok(existing) if !existing.trim().is_empty() => {
+                format!("{} {c_prefix_flags}", existing.trim())
+            }
+            _ => c_prefix_flags,
+        };
+        cmd.env("CFLAGS", merged_cflags);
+    }
+
+    let build_status = cmd
+        .status()
+        .map_err(|error| format!("cannot start `cargo build --profile {DIST_PROFILE}`: {error}"))?;
+    if !build_status.success() {
+        return Err(format!(
+            "`cargo build --profile {DIST_PROFILE} --locked` failed ({build_status})"
+        ));
+    }
+
+    let dist_dir = env.target_dir.join(DIST_PROFILE);
+    let main_bin = dist_dir.join(&contract.main_binary_name);
+    fs_safety::validate_regular_file(&main_bin, "distribution main macOS executable", true)?;
+
+    let mut companion_bins: Vec<PathBuf> = Vec::with_capacity(contract.companion_binaries.len());
+    for companion in &contract.companion_binaries {
+        let companion_bin = dist_dir.join(companion);
+        fs_safety::validate_regular_file(
+            &companion_bin,
+            &format!("distribution companion macOS executable ({companion})"),
+            true,
+        )?;
+        companion_bins.push(companion_bin);
+    }
+
+    eprintln!("==> auditing macOS distribution binaries for host paths and identity leaks");
+    let mut reports: Vec<FileAuditReport> = Vec::with_capacity(1 + companion_bins.len());
+    let mut failures: Vec<String> = Vec::new();
+    for bin in std::iter::once(&main_bin).chain(companion_bins.iter()) {
+        let report = audit_file(bin, &env, AuditPolicy::FIRST_PARTY_MACOS_BIN)?;
+        print_audit_summary_line(&report);
+        if report.has_failure(AuditPolicy::FIRST_PARTY_MACOS_BIN) {
+            failures.push(format_audit_failure(
+                &report,
+                AuditPolicy::FIRST_PARTY_MACOS_BIN,
+            ));
+        }
+        reports.push(report);
+    }
+    if !failures.is_empty() {
+        return Err(format!(
+            "macOS distribution binary hygiene audit failed:\n{}",
+            failures.join("\n")
+        ));
+    }
+
+    Ok(DistBuildResult {
+        dist_dir,
+        contract,
+        env,
+        remap_count: remap_rules.len(),
+        reports,
+    })
+}
+
+/// Builds `-ffile-prefix-map=<from>=<to>` flags for Apple Clang / C dependencies (such as LAME /
+/// libvorbis / libogg), skipping any paths containing whitespace or quotes.
+#[cfg(any(target_os = "macos", test))]
+pub fn build_c_prefix_map_cflags(remap_rules: &[(String, &'static str)]) -> String {
+    remap_rules
+        .iter()
+        .filter(|(from, _)| {
+            !from.is_empty()
+                && !from
+                    .chars()
+                    .any(|ch| ch.is_whitespace() || matches!(ch, '"' | '\'' | '='))
+        })
+        .map(|(from, to)| format!("-ffile-prefix-map={from}={to}"))
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
 /// Scans a single regular file for host personal paths, build username leaks (outside intentional
 /// public publisher identifiers), computer name, generic `:\Users\` strings, and (when requested)
 /// Windows PE static-CRT & bare-PDB hygiene.
@@ -744,7 +876,7 @@ fn audit_bytes_with_allowed_publishers(
         }
     }
 
-    // 4. Generic Windows user home directory patterns (`:\Users\` and `:/Users/`).
+    // 4. Generic Windows and macOS user home directory patterns (`:\Users\`, `:/Users/`, `/Users/`).
     let mut generic_users_hits = 0usize;
     for needle in [r":\users\", ":/users/"] {
         for offset in find_ascii_ci(bytes, needle.as_bytes()) {
@@ -769,6 +901,21 @@ fn audit_bytes_with_allowed_publishers(
                     snippet: extract_utf16le_context(bytes, offset, utf16_len),
                 });
             }
+        }
+    }
+    // Check macOS `/Users/` paths only when not already part of `:/Users/` (Windows path).
+    for offset in find_ascii_ci(bytes, b"/users/") {
+        if offset > 0 && bytes[offset - 1] == b':' {
+            continue;
+        }
+        generic_users_hits += 1;
+        if samples.len() < max_samples {
+            samples.push(LeakMatch {
+                category: "generic_users_path".to_owned(),
+                encoding: "ascii",
+                offset,
+                snippet: extract_ascii_context(bytes, offset, "/users/".len()),
+            });
         }
     }
 
@@ -917,6 +1064,7 @@ pub fn audit_pe_hygiene_bytes(_bytes: &[u8], _path: &Path) -> Result<PeHygieneRe
     Err("PE hygiene auditing is supported on Windows only".to_owned())
 }
 
+#[cfg(any(windows, test))]
 fn is_dynamic_msvc_crt_dll(dll_name: &str) -> bool {
     let lower = dll_name.to_ascii_lowercase();
     lower.starts_with("vcruntime")
@@ -926,6 +1074,7 @@ fn is_dynamic_msvc_crt_dll(dll_name: &str) -> bool {
         || lower.starts_with("api-ms-win-crt-")
 }
 
+#[cfg(any(windows, test))]
 fn is_bare_pdb_filename(pdb: &str) -> bool {
     !pdb.is_empty() && !pdb.contains('\\') && !pdb.contains('/') && !pdb.contains(':')
 }
@@ -1453,5 +1602,42 @@ mod tests {
         ));
         assert!(!is_bare_pdb_filename("/workspace/nomayeah.pdb"));
         assert!(!is_bare_pdb_filename(""));
+    }
+
+    #[test]
+    fn macos_audit_detects_generic_users_paths_and_builds_c_prefix_flags() {
+        let env = sample_env();
+        let leaked_macos = b"panic at /Users/someone/.cargo/registry/src/foo.rs";
+        let report = audit_bytes(
+            Path::new("nomayeah"),
+            leaked_macos,
+            "0".repeat(64),
+            &env,
+            None,
+        );
+        assert_eq!(report.generic_users_hits, 1);
+        assert!(report.has_failure(AuditPolicy::FIRST_PARTY_MACOS_BIN));
+        assert!(!report.has_failure(AuditPolicy::BUNDLED_ARTIFACT));
+
+        // Windows `:/Users/` must not be double-counted by the macOS `/Users/` check.
+        let win_slash = b"C:/Users/someone/.cargo/foo.rs";
+        let win_report = audit_bytes(
+            Path::new("nomayeah.exe"),
+            win_slash,
+            "0".repeat(64),
+            &env,
+            None,
+        );
+        assert_eq!(win_report.generic_users_hits, 1);
+
+        let rules = vec![
+            ("/Users/alice".to_owned(), "/home"),
+            ("/Users/alice/.cargo".to_owned(), "/cargo"),
+            ("/path with space".to_owned(), "/workspace"),
+        ];
+        assert_eq!(
+            build_c_prefix_map_cflags(&rules),
+            "-ffile-prefix-map=/Users/alice=/home -ffile-prefix-map=/Users/alice/.cargo=/cargo"
+        );
     }
 }

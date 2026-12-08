@@ -105,6 +105,14 @@
 
       <section aria-labelledby="runtime">
         <h2 id="runtime">Runtime &amp; UI issues</h2>
+        <h3>macOS Gatekeeper says NomaYeah cannot be verified or is damaged</h3>
+        <p>Prebuilt macOS (Apple Silicon / <code>aarch64-apple-darwin</code>) binaries (<code>NomaYeah.app</code>) are <strong>ad-hoc signed, not notarized, and provided on a best-effort basis</strong>, so Gatekeeper blocks the first launch after download (Intel Macs are out of scope).</p>
+        <p>Copy <code>NomaYeah.app</code> into <code>/Applications</code>, then either try opening it once and click <strong>System Settings → Privacy &amp; Security → Open Anyway</strong>, or clear the quarantine attribute in Terminal:</p>
+        <div class="code" data-lang="shell">
+          <div class="code-bar"><span class="code-lang">zsh / bash</span><span class="copy"><button type="button" class="copy-button" command="--copy" commandfor="code-ts-gatekeeper" aria-label="Copy quarantine removal command"><span class="copy-label">Copy</span></button><span class="tip" role="status"></span></span></div>
+          <pre tabindex="0" role="region" aria-label="macOS quarantine removal command"><code id="code-ts-gatekeeper">xattr -dr com.apple.quarantine /Applications/NomaYeah.app</code></pre>
+        </div>
+
         <h3>App exits on launch with an OpenGL display error dialog</h3>
         <p>The GUI renders with <code>eframe</code> / <code>glow</code> (OpenGL 2.0+). Headless VMs, some remote desktop setups, and outdated GPU drivers fail OpenGL initialization.</p>
         <p>Update your graphics driver or enable 3D acceleration in your VM before launching <code>nomayeah.exe</code>.</p>
@@ -160,11 +168,11 @@ cargo xtask verify          # re-run all 11 quality gates</code></pre>
       <section aria-labelledby="limitations">
         <h2 id="limitations">Known limitations</h2>
         <ul class="plain">
-          <li><strong>Prebuilt binaries are Windows x64 only</strong>: Official support and prebuilt binary releases (Windows NSIS installer and LGPL relink kit) target Windows 10 (22H2+) and Windows 11 (x64) with OpenGL 2.0+ and standard Windows UI fonts. macOS source builds and local execution are also supported (other OSes are outside support scope).</li>
+          <li><strong>Supported platforms &amp; distribution scope</strong>: Primary official support targets Windows 10 (22H2+) and Windows 11 (x64) with OpenGL 2.0+ and standard Windows UI fonts. macOS 12+ on Apple Silicon (<code>aarch64-apple-darwin</code>) is supported via <strong>ad-hoc signed, not notarized, best-effort</strong> <code>NomaYeah.app</code> ZIP archives (starting from the next release) and source builds; Intel Macs and other OSes are out of scope.</li>
           <li><strong>RIFF32 4 GiB limit</strong>: RF64 / BW64 / Wave64 files (&gt; 4 GiB) are explicitly rejected rather than truncated.</li>
           <li><strong>FLAC bit depth</strong>: 32-bit integer PCM and 32/64-bit IEEE float inputs are rejected for FLAC export to avoid silent quantization; dither to 24-bit first if lossless FLAC is needed.</li>
           <li><strong>C2PA frame scope</strong>: ID3v2.2, tag-wide unsynchronisation, extended headers, and compressed/encrypted ID3 frames are left untouched by the C2PA stripper.</li>
-          <li><strong>Prebuilt installer availability</strong>: Public Windows NSIS installers (<code>NomaYeah_1.5.0_x64-setup.exe</code>) and matching LGPL relink kits will be published on GitHub Releases after release verification completes; until then, build from source.</li>
+          <li><strong>macOS binary availability</strong>: <code>v1.5.0</code> shipped the Windows NSIS installer (<code>NomaYeah_1.5.0_x64-setup.exe</code>) and relink kit; <code>NomaYeah_&lt;version&gt;_macos-arm64.zip</code> starts shipping from the next release.</li>
         </ul>
       </section>
 

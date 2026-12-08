@@ -95,40 +95,59 @@
       <header class="doc-head">
         <nav class="crumbs" aria-label="パンくずリスト"><ol><li><a href="../">ホーム</a></li><li><a href="./">はじめに</a></li><li aria-current="page">動作環境と導入</li></ol></nav>
         <h1 id="top">動作環境と導入</h1>
-        <p class="doc-lead">NomaYeah を Windows で動かすための前提環境、GitHub Releases の配布構成、ソースからのビルド手順、および設定・履歴の保存先をまとめています。</p>
+        <p class="doc-lead">NomaYeah を Windows / macOS（Apple Silicon）で動かすための前提環境、GitHub Releases の配布構成、macOS の Gatekeeper 回避手順、ソースからのビルド手順、および設定・履歴の保存先をまとめています。</p>
         <dl class="facts">
-          <div><dt>対応 OS</dt><dd>Windows 10/11（x64）</dd></div>
+          <div><dt>対応 OS</dt><dd>Windows 10/11（x64）・macOS 12+（arm64）</dd></div>
           <div><dt>MSRV</dt><dd>Rust 1.95（xtask は 1.88）</dd></div>
-          <div><dt>同梱バイナリ</dt><dd><span class="nw">nomayeah.exe</span> / <span class="nw">nomayeah-mcp.exe</span></dd></div>
+          <div><dt>同梱バイナリ</dt><dd><span class="nw">nomayeah</span> / <span class="nw">nomayeah-mcp</span></dd></div>
         </dl>
       </header>
 
       <section aria-labelledby="env">
         <h2 id="env">対応環境</h2>
         <dl class="spec">
-          <div><dt>OS</dt><dd>公式サポートおよび配布バイナリ（NSIS インストーラー・LGPL 再リンクキット）の対象は Windows 10（22H2 以降）／Windows 11（x64）です。macOS でのソースビルドおよびローカル実行（<code>cargo build</code> / <code>cargo run</code> / <code>cargo test</code>）にも対応しています。</dd></div>
+          <div><dt>OS</dt><dd>公式サポートの中心は Windows 10（22H2 以降）／Windows 11（x64、NSIS インストーラー）です。macOS 12 以降（Apple Silicon / <code>aarch64-apple-darwin</code>）向けには <code>.app</code> バンドルアーカイブ（<strong>ad-hoc 署名・公証なし・ベストエフォート提供</strong>）およびソースビルド（<code>cargo build</code> / <code>cargo run</code> / <code>cargo test</code>）に対応しています（Intel Mac は対象外）。</dd></div>
           <div><dt>グラフィックス</dt><dd>OpenGL 2.0 以上に対応したドライバー（GUI は <code>eframe</code> / <code>glow</code> 描画で、WebView2 は不要です）。不足時は起動時にネイティブダイアログで案内します。</dd></div>
-          <div><dt>フォント</dt><dd>Windows 標準フォント（<code>Segoe UI</code> と <code>Yu Gothic UI</code>、なければ <code>Meiryo UI</code>）、または macOS ソースビルド時は <code>/System/Library/Fonts</code> のシステムフォント。フォント本体は同梱せず、実行時に OS から読み込みます。</dd></div>
+          <div><dt>フォント</dt><dd>Windows 標準フォント（<code>Segoe UI</code> と <code>Yu Gothic UI</code>、なければ <code>Meiryo UI</code>）、または macOS の <code>/System/Library/Fonts</code> のシステムフォント。フォント本体は同梱せず、実行時に OS から読み込みます。</dd></div>
           <div><dt>ネットワーク</dt><dd>完全ローカル実行です。テレメトリ送信、自動更新通信、HTTP リスナーはありません。</dd></div>
         </dl>
       </section>
 
       <section aria-labelledby="releases">
         <h2 id="releases">入手方法と配布物</h2>
-        <p>現行バージョンは <code>v1.5.0</code> です。バイナリ配布の開始後は、<a href="https://github.com/nayuengin/noma-yeah/releases" rel="noopener noreferrer">GitHub Releases</a> の各 <code>v&lt;version&gt;</code> タグへ次の 2 資産を公開します。</p>
+        <p>現行バージョンは <code>v1.5.0</code> です。<a href="https://github.com/nayuengin/noma-yeah/releases" rel="noopener noreferrer">GitHub Releases</a> の各 <code>v&lt;version&gt;</code> タグから次の資産を入手できます（macOS 用 ZIP は次回リリース以降で添付されます）。</p>
         <div class="table-wrap" tabindex="0" role="region" aria-labelledby="releases">
           <table>
             <thead><tr><th scope="col">資産名</th><th scope="col">内容</th></tr></thead>
             <tbody>
               <tr><th scope="row"><code>NomaYeah_1.5.0_x64-setup.exe</code></th><td>ユーザー単位（<code>currentUser</code>）の Windows NSIS インストーラー。既定で <code class="nw">%LOCALAPPDATA%\NomaYeah\</code> へ GUI（<code class="nw">nomayeah.exe</code>）、MCP サーバー（<code class="nw">nomayeah-mcp.exe</code>）、および <code>legal/</code> 7 文書を配置します。</td></tr>
-              <tr><th scope="row"><code>v1.5.0-lgpl-relink-kit.zip</code></th><td>同じリリースタグの完全なアプリソース、LGPL クレートと LAME 3.100 ソース、ライセンス本文、Windows 再リンク手順、SHA-256 manifest をまとめた再リンクキットです。</td></tr>
+              <tr><th scope="row"><code>NomaYeah_&lt;version&gt;_macos-arm64.zip</code></th><td>macOS 12 以降・Apple Silicon（<code>aarch64-apple-darwin</code>）向けの <code>NomaYeah.app</code> バンドルアーカイブ（次回リリース以降で提供。<code>nomayeah</code>・<code>nomayeah-mcp</code>・<code>Contents/Resources/legal/</code> 7 文書を同梱）。<strong>ad-hoc 署名・公証なし・ベストエフォート提供</strong>。Intel Mac は対象外です。</td></tr>
+              <tr><th scope="row"><code>v1.5.0-lgpl-relink-kit.zip</code></th><td>同じリリースタグの完全なアプリソース、LGPL クレートと LAME 3.100 ソース、ライセンス本文、Windows / macOS 再リンク手順、SHA-256 manifest をまとめた共通の再リンクキットです。</td></tr>
             </tbody>
           </table>
         </div>
-        <aside class="note" aria-label="バイナリ公開前の利用方法">
-          <p class="note-title">インストーラー公開前はソースからビルド</p>
-          <p>バイナリの配布開始前は、下の「ソースからのビルド」手順で <code class="nw">nomayeah.exe</code> と <code class="nw">nomayeah-mcp.exe</code> をビルドして利用できます。過去版の再リンク権を保つため、公開済み Release の自動削除は行いません。</p>
+        <aside class="note" aria-label="公開済み Release の保持方針">
+          <p class="note-title">過去版の LGPL 再リンクキットも継続公開</p>
+          <p><code>v1.5.0</code> までの macOS 環境や未公開版は、下の「ソースからのビルド」手順でローカルビルドして利用できます。過去版の再リンク権を保つため、公開済み Release の自動削除は行いません。</p>
         </aside>
+      </section>
+
+      <section aria-labelledby="macos-gatekeeper">
+        <h2 id="macos-gatekeeper">macOS（Apple Silicon）導入と Gatekeeper 回避手順</h2>
+        <aside class="note" data-kind="warn" aria-label="macOS バイナリの署名方針">
+          <p class="note-title">ad-hoc 署名・公証なし・ベストエフォート提供</p>
+          <p>macOS 用バイナリは Apple Developer Program による公証（Notarization）を行わず ad-hoc 署名のみで配布しているため、ダウンロード直後の初回起動時に Gatekeeper の警告（「開発元を検証できないため開けません」または「壊れているため開けません」）が表示されます。</p>
+        </aside>
+        <ol class="steps">
+          <li><strong><code>/Applications</code> へ配置する</strong><span><code>NomaYeah_&lt;version&gt;_macos-arm64.zip</code> を展開し、<code>NomaYeah.app</code> を <code>/Applications</code> へコピーします。</span></li>
+          <li><strong>方法 A: システム設定から許可する</strong><span>一度 <code>NomaYeah.app</code> を開いて警告ダイアログを閉じたあと、<strong>システム設定 → プライバシーとセキュリティ</strong> の下部にある「<strong>このまま開く</strong>」をクリックして許可します。</span></li>
+          <li><strong>方法 B: ターミナルで quarantine 属性を除去する</strong><span>コマンドで直接 quarantine 属性を外す場合は、下のコマンドを実行してから起動します。</span></li>
+        </ol>
+        <div class="code" data-lang="shell">
+          <div class="code-bar"><span class="code-lang">zsh / bash</span><span class="copy"><button type="button" class="copy-button" command="--copy" commandfor="code-macos-gatekeeper" aria-label="quarantine 除去コマンドをコピー"><span class="copy-label">コピー</span></button><span class="tip" role="status"></span></span></div>
+          <pre tabindex="0" role="region" aria-label="macOS quarantine 除去コマンド"><code id="code-macos-gatekeeper">xattr -dr com.apple.quarantine /Applications/NomaYeah.app</code></pre>
+        </div>
+        <p class="fine">同梱のローカル MCP サーバーは <code>/Applications/NomaYeah.app/Contents/MacOS/nomayeah-mcp</code> です。任意で <code>codesign --verify --deep --strict --verbose=2 /Applications/NomaYeah.app</code> により ad-hoc 署名の整合性を確認できます。</p>
       </section>
 
       <section aria-labelledby="build">
@@ -156,7 +175,7 @@ cargo run
 cargo run --bin nomayeah-mcp -- --allow-dir &lt;dir&gt;
 cargo xtask verify</code></pre>
         </div>
-        <p class="fine">配布用バイナリの生成と個人パス・静的 CRT・ベア PDB の自動監査には <code>cargo xtask dist-build</code>（およびインストーラー同梱の <code>cargo xtask bundle</code>）を使います。</p>
+        <p class="fine">配布用バイナリの生成と個人パス・バイナリ衛生の自動監査には、Windows では <code>cargo xtask dist-build</code> / <code>cargo xtask bundle</code>、macOS（Apple Silicon）では <code>cargo xtask bundle-macos</code> / <code>cargo xtask verify-macos-bundle</code> を使います。</p>
       </section>
 
       <section aria-labelledby="quickstart">
@@ -182,7 +201,7 @@ cargo xtask verify</code></pre>
             </tbody>
           </table>
         </div>
-        <p class="fine">macOS（ソースビルド実行）を含む Unix 系では、XDG フォールバックとして <code>presets.json</code> / <code>ui_prefs.json</code> は <code>~/.config/nayuengin/NomaYeah/</code>、Undo ジャーナルは <code>~/.local/share/nayuengin/NomaYeah/undo/</code> に保存されます（いずれも <code>NOMAYEAH_DATA_DIR</code> で上書き可）。</p>
+        <p class="fine">macOS（配布 <code>.app</code> およびソースビルド実行）を含む Unix 系では、XDG フォールバックとして <code>presets.json</code> / <code>ui_prefs.json</code> は <code>~/.config/nayuengin/NomaYeah/</code>、Undo ジャーナルは <code>~/.local/share/nayuengin/NomaYeah/undo/</code> に保存されます（いずれも <code>NOMAYEAH_DATA_DIR</code> で上書き可）。</p>
       </section>
 
       <nav class="pager" aria-label="前後のページ">
@@ -198,6 +217,7 @@ cargo xtask verify</code></pre>
     <ol>
       <li><a href="#env">対応環境</a></li>
       <li><a href="#releases">入手方法と配布物</a></li>
+      <li><a href="#macos-gatekeeper">macOS 導入と Gatekeeper 回避手順</a></li>
       <li><a href="#build">ソースからのビルド</a></li>
       <li><a href="#quickstart">最初の変換までの手順</a></li>
       <li><a href="#data-paths">設定と履歴の保存先</a></li>

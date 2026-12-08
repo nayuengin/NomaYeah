@@ -98,7 +98,7 @@
         <p class="doc-lead">Official guides for NomaYeah — a native Windows desktop app for lossless WAV silence normalization, 4-format batch export, direct tag &amp; cover artwork editing, and local AI-agent workflows via <code>nomayeah-mcp.exe</code>.</p>
         <dl class="facts">
           <div><dt>Version</dt><dd>v1.5.0</dd></div>
-          <div><dt>Platform</dt><dd>Windows 10 (22H2+) / 11 (x64)</dd></div>
+          <div><dt>Platform</dt><dd>Windows 10/11 (x64) · macOS 12+ (Apple Silicon)</dd></div>
           <div><dt>License</dt><dd>MIT (statically links LAME LGPL)</dd></div>
         </dl>
       </header>
@@ -113,7 +113,7 @@
           <div><dt>C2PA provenance</dt><dd>Structurally stripped by default in both Convert and Direct Tag Edit. To preserve C2PA, enable <strong>Advanced settings → Keep C2PA</strong> (<code>C2PA を残す</code>; MCP <code>keep_c2pa: true</code>) in Convert, or toggle it off on the Tag Edit pre-save Diff screen (MCP <code>strip_c2pa: false</code>).</dd></div>
           <div><dt>Convert mode</dt><dd>Accepts <code>.wav</code> inputs only and never modifies original files (no-clobber). Name collisions receive numbered suffixes like <code>song (2).wav</code>.</dd></div>
           <div><dt>Direct Tag Edit</dt><dd>Modifies WAV, MP3, OGG, and FLAC files in place only after mandatory pre-save Diff confirmation, protected by <code>FileRevision</code> optimistic locking, post-write self-verification, atomic replace, and a disk Undo journal.</dd></div>
-          <div><dt>Platform &amp; UI</dt><dd>Windows 10 (22H2+) / Windows 11 (x64) with OpenGL 2.0+. Desktop GUI labels are currently Japanese-only (English docs include exact Japanese labels in parentheses), while MCP tool descriptions are in English. Zero telemetry or network listeners.</dd></div>
+          <div><dt>Platform &amp; UI</dt><dd>Windows 10 (22H2+) / Windows 11 (x64) with OpenGL 2.0+, plus macOS 12+ on Apple Silicon (<code>aarch64-apple-darwin</code>, prebuilt <code>.app</code> ZIP is <strong>ad-hoc signed, not notarized, best-effort</strong>; Intel Mac is out of scope). Desktop GUI labels are currently Japanese-only (English docs include exact Japanese labels in parentheses), while MCP tool descriptions are in English. Zero telemetry or network listeners.</dd></div>
         </dl>
       </section>
 
@@ -153,6 +153,7 @@
           <li><a href="https://github.com/nayuengin/noma-yeah/blob/main/docs/MCP_REFERENCE.md" rel="noopener noreferrer">docs/MCP_REFERENCE.md</a> — Canonical 18-tool MCP reference (Japanese)</li>
           <li><a href="https://github.com/nayuengin/noma-yeah/blob/main/docs/WAV_PRESERVATION.md" rel="noopener noreferrer">docs/WAV_PRESERVATION.md</a> — WAV / RIFF byte-exact preservation contract (Japanese)</li>
           <li><a href="https://github.com/nayuengin/noma-yeah/blob/main/docs/WINDOWS_RELINK.md" rel="noopener noreferrer">docs/WINDOWS_RELINK.md</a> — Windows <code>libmp3lame</code> replacement &amp; relink guide (Japanese)</li>
+          <li><a href="https://github.com/nayuengin/noma-yeah/blob/main/docs/MACOS_RELINK.md" rel="noopener noreferrer">docs/MACOS_RELINK.md</a> — macOS (Apple Silicon) <code>libmp3lame</code> replacement &amp; relink guide (Japanese)</li>
           <li><a href="https://github.com/nayuengin/noma-yeah/blob/main/docs/ARCHITECTURE.md" rel="noopener noreferrer">docs/ARCHITECTURE.md</a> — Architecture Decision Records (Japanese)</li>
           <li><a href="https://github.com/nayuengin/noma-yeah/blob/main/docs/TROUBLESHOOTING.md" rel="noopener noreferrer">docs/TROUBLESHOOTING.md</a> — Known build, verification, and runtime fixes (Japanese)</li>
           <li><a href="https://github.com/nayuengin/noma-yeah/blob/main/SECURITY.md" rel="noopener noreferrer">SECURITY.md</a> / <a href="https://github.com/nayuengin/noma-yeah/blob/main/CONTRIBUTING.md" rel="noopener noreferrer">CONTRIBUTING.md</a> / <a href="https://github.com/nayuengin/noma-yeah/blob/main/CHANGELOG.md" rel="noopener noreferrer">CHANGELOG.md</a></li>

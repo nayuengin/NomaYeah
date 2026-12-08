@@ -98,7 +98,7 @@
         <p class="doc-lead">Windows 向けの無音正規化・4 形式一括変換・タグ直接編集アプリ NomaYeah と、同梱のローカル MCP サーバー <code class="nw">nomayeah-mcp.exe</code> の公式ガイドです。導入から WAV のバイト単位保全契約、AI エージェント連携までをまとめています。</p>
         <dl class="facts">
           <div><dt>対象</dt><dd>v1.5.0</dd></div>
-          <div><dt>動作環境</dt><dd>Windows 10（22H2 以降）／11（x64）</dd></div>
+          <div><dt>動作環境</dt><dd>Windows 10/11（x64）・macOS 12+（Apple Silicon）</dd></div>
           <div><dt>ライセンス</dt><dd>MIT（MP3 に LAME LGPL を静的リンク）</dd></div>
         </dl>
       </header>
@@ -113,7 +113,7 @@
           <div><dt>C2PA 来歴情報</dt><dd>変換・タグ直接編集とも構造判定で既定除去します。残したいときは変換の「詳細設定 → C2PA を残す」（MCP は <code>keep_c2pa: true</code>）、タグ編集の保存前確認画面のトグル（MCP は <code>strip_c2pa: false</code>）で切り替えられます。</dd></div>
           <div><dt>変換モード</dt><dd>入力は <code>.wav</code> のみで、元の WAV は一切変更しません（no-clobber）。同名衝突時は <code>song (2).wav</code> のように連番で避けます。</dd></div>
           <div><dt>タグ直接編集</dt><dd>WAV・MP3・OGG・FLAC の既存ファイルを上書きします。必ず保存前の差分確認画面を通り、<code>FileRevision</code> 楽観ロック・事後自己検証・ディスク Undo ジャーナルを含む 7 段階の保護で守られます。</dd></div>
-          <div><dt>対応環境と画面言語</dt><dd>Windows 10（22H2 以降）／Windows 11（x64）・OpenGL 2.0 以上。GUI の表示言語は日本語です（MCP ツール説明文は英語）。ネットワーク通信やテレメトリはありません。</dd></div>
+          <div><dt>対応環境と画面言語</dt><dd>Windows 10（22H2 以降）／Windows 11（x64）・OpenGL 2.0 以上。macOS 12 以降（Apple Silicon / <code>aarch64-apple-darwin</code>）は <strong>ad-hoc 署名・公証なし・ベストエフォート提供</strong> の <code>.app</code> ZIP とソースビルドに対応（Intel Mac は対象外）。GUI の表示言語は日本語です（MCP ツール説明文は英語）。ネットワーク通信やテレメトリはありません。</dd></div>
         </dl>
       </section>
 
@@ -153,6 +153,7 @@
           <li><a href="https://github.com/nayuengin/noma-yeah/blob/main/docs/MCP_REFERENCE.md" rel="noopener noreferrer">docs/MCP_REFERENCE.md</a> — 全 18 ツールの MCP サーバー正本仕様</li>
           <li><a href="https://github.com/nayuengin/noma-yeah/blob/main/docs/WAV_PRESERVATION.md" rel="noopener noreferrer">docs/WAV_PRESERVATION.md</a> — WAV / RIFF 保全契約と音声処理の要件</li>
           <li><a href="https://github.com/nayuengin/noma-yeah/blob/main/docs/WINDOWS_RELINK.md" rel="noopener noreferrer">docs/WINDOWS_RELINK.md</a> — Windows での <code>libmp3lame</code> 再リンク手順</li>
+          <li><a href="https://github.com/nayuengin/noma-yeah/blob/main/docs/MACOS_RELINK.md" rel="noopener noreferrer">docs/MACOS_RELINK.md</a> — macOS（Apple Silicon）での <code>libmp3lame</code> 再リンク手順</li>
           <li><a href="https://github.com/nayuengin/noma-yeah/blob/main/docs/ARCHITECTURE.md" rel="noopener noreferrer">docs/ARCHITECTURE.md</a> — 非自明な設計判断の記録（ADR）</li>
           <li><a href="https://github.com/nayuengin/noma-yeah/blob/main/docs/TROUBLESHOOTING.md" rel="noopener noreferrer">docs/TROUBLESHOOTING.md</a> — ビルド・検証・実行時の既知の対処法</li>
           <li><a href="https://github.com/nayuengin/noma-yeah/blob/main/SECURITY.md" rel="noopener noreferrer">SECURITY.md</a> / <a href="https://github.com/nayuengin/noma-yeah/blob/main/CONTRIBUTING.md" rel="noopener noreferrer">CONTRIBUTING.md</a> / <a href="https://github.com/nayuengin/noma-yeah/blob/main/CHANGELOG.md" rel="noopener noreferrer">CHANGELOG.md</a></li>

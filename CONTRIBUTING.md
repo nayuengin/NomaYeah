@@ -14,7 +14,7 @@ This repository is **operated and maintained by AI maintainers under the directi
 
 - **Supported versions**: Latest `main` and the latest 3 GitHub Releases (`1.5.0`+). Older releases remain archived for LGPL relink kit availability without active support.
 - **No SLA**: Issue triage and PR review are best-effort with no guaranteed turnaround time.
-- **Target scope**: Official support and prebuilt binary releases (NSIS installer, LGPL relink kit) target Windows 10 (22H2+) / Windows 11 (x64), native Rust `egui` GUI (`nomayeah.exe`), and local MCP stdio server (`nomayeah-mcp.exe`). **macOS source builds and local execution (`cargo build` / `cargo run` / `cargo test`)** are also supported (`target/release/nomayeah` and `target/release/nomayeah-mcp`). Requests outside this scope (other OSes, prebuilt macOS installers, WebView/JS frontends) may be discussed in Issues, though implementation is not guaranteed.
+- **Target scope**: Official primary support targets Windows 10 (22H2+) / Windows 11 (x64) with the NSIS installer, native Rust `egui` GUI (`nomayeah.exe`), and local MCP stdio server (`nomayeah-mcp.exe`). **macOS 12+ on Apple Silicon (`aarch64-apple-darwin`)** is supported via best-effort prebuilt `.app` bundle archives (`NomaYeah_<version>_macos-arm64.zip`, ad-hoc signed, not notarized) and source builds (`cargo build` / `cargo run` / `cargo test`). Requests outside this scope (Intel Mac binaries, Apple notarized/signed DMG installers, Linux binaries, WebView/JS frontends) may be discussed in Issues, though implementation is not guaranteed.
 - **When to open an Issue first**: Small bug fixes, test improvements, and documentation fixes can be submitted directly as a PR. For new features, audio/metadata format additions, MCP schema changes, or architectural changes, please open an Issue first to align on design (`Status: Ready`).
 
 ---
@@ -27,7 +27,7 @@ This repository is **operated and maintained by AI maintainers under the directi
 4. **Run the full quality gate**: Run `cargo xtask verify` (all 11 gates) locally before opening your PR.
 5. **Open a Pull Request**: Use a Conventional Commits PR title and fill out every section of [`.github/PULL_REQUEST_TEMPLATE.md`](.github/PULL_REQUEST_TEMPLATE.md), including the verification checklist and the **AI Assistance Disclosure** section.
 6. **Automated checks & review**:
-   - GitHub Actions runs CI (`Verify (Windows MSVC)` via `cargo xtask verify`), scheduled RustSec advisories audit (`.github/workflows/security-audit.yml`), and automatic area labeling (`.github/labeler.yml`).
+   - GitHub Actions runs CI (`Verify (Windows MSVC)` via `cargo xtask verify` plus the `macos-arm64` Apple Silicon build/test/bundle/relink job), scheduled RustSec advisories audit (`.github/workflows/security-audit.yml`), and automatic area labeling (`.github/labeler.yml`).
    - An AI maintainer or `@nayuengin` reviews your PR and applies `PR: AI Reviewed` when the AI review pass completes. PRs touching sensitive paths listed in [`.github/CODEOWNERS`](.github/CODEOWNERS) automatically receive `Status: Needs Human` (via `.github/labeler.yml`) and notify `@nayuengin` on external PRs for visibility (`CODEOWNERS` is used for ownership metadata, not as a merge-blocking review gate).
 7. **Merge**: Once all [Merge Conditions](#merge-conditions) are met, a maintainer merges the PR into `main`.
 
@@ -82,10 +82,10 @@ The canonical label set is defined in [`.github/labels.yml`](.github/labels.yml)
 
 ## Development Environment Setup
 
-### Prerequisites (Windows x64 / macOS source build)
+### Prerequisites (Windows x64 / macOS Apple Silicon)
 
-- **OS**: Windows 10 22H2+ / Windows 11（x64）（公式サポート・配布バイナリ対象）、または macOS（ソースビルド・ローカル実行対応）
-- **Rust**: **1.95 以降** の stable toolchain（Windows は MSVC target、macOS は標準 target。開発ツール `xtask/` 単体は 1.88 以上）
+- **OS**: Windows 10 22H2+ / Windows 11（x64）（公式サポート・配布バイナリ対象）、または macOS 12 以降（Apple Silicon / `aarch64-apple-darwin`、ad-hoc 署名・公証なし・ベストエフォート提供の配布バイナリおよびソースビルド対応）
+- **Rust**: **1.95 以降** の stable toolchain（Windows は `x86_64-pc-windows-msvc`、macOS は `aarch64-apple-darwin`。開発ツール `xtask/` 単体は 1.88 以上）
   ```bash
   rustup default stable
   rustup component add rustfmt clippy
@@ -137,21 +137,24 @@ cargo xtask verify
 
 上記 1 コマンドで全 11 ゲートを一括実行する（Windows 前提・pre-push hook と同一。`.github/workflows/ci.yml` は同一の 11 ゲートを並列 Windows MSVC ジョブで実行し、必須チェック `Verify (Windows MSVC)` に集約する）。
 
-macOS でのローカル検証では、`xtask` の Windows 向けコード（`installer_smoke` 等）により `cargo xtask verify` 内の `xtask` clippy ゲートが通らないため、以下のコマンドを実行する：
+macOS（Apple Silicon）でのローカル検証では、アプリと `xtask` の検査に加えて `.app` バンドル生成・検証を実行できる：
 
 ```bash
 cargo fmt --manifest-path Cargo.toml -- --check
 cargo clippy --manifest-path Cargo.toml --all-targets --all-features -- -D warnings
 cargo test --manifest-path Cargo.toml
+cargo clippy --manifest-path xtask/Cargo.toml --all-targets --all-features -- -D warnings
+cargo test --manifest-path xtask/Cargo.toml
 cargo xtask docs-sync
 cargo xtask notices --check
+cargo xtask bundle-macos
 ```
 
 | ステップ | ゲート / コマンド | 備考 |
 | :--- | :--- | :--- |
 | Stack policy | `stack-policy`（`xtask/src/stack_policy.rs`） | git 追跡ファイルへの非 Rust スタック混入検査（例外は `.githooks/` の sh と `site/` 配下の静的 `.html`/`.css`/`.js` のみ） |
 | Docs & site sync | `docs-sync`（`xtask/src/docs_sync.rs`） | 版数・MCP ツール／Resources／Prompts・対応形式・MSRV・保存先・LGPL 固定版・ラベル整合・（存在時は）`site/` 整合を機械照合 |
-| Third-party notices | `third-party-notices`（`xtask/src/notices.rs`） | `Cargo.lock`（Windows 実行時依存集合）と `THIRD_PARTY_NOTICES.md` の完全一致を検証（再生成は `cargo xtask notices`） |
+| Third-party notices | `third-party-notices`（`xtask/src/notices.rs`） | `Cargo.lock`（Windows / macOS 実行時依存集合）と `THIRD_PARTY_NOTICES.md` の完全一致を検証（再生成は `cargo xtask notices`） |
 | Rust fmt | `cargo fmt --manifest-path Cargo.toml -- --check` | アプリの crate（リポジトリ直下） |
 | Rust lint | `cargo clippy --manifest-path Cargo.toml --all-targets --all-features -- -D warnings` | default グループのみ（[理由](./docs/ARCHITECTURE.md#clippy-lint-level)） |
 | Rust test | `cargo test --manifest-path Cargo.toml` | 単体・`egui_kittest` の UI テスト・`tests/` の通しテスト |

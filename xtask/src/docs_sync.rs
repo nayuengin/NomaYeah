@@ -16,11 +16,13 @@
 //!    `src/metadata/model.rs`, `src/selection.rs`, `src/audio/silence.rs`, `src/mcp/mod.rs`
 //!    vs `README.md`, `README.en.md`, `docs/MCP_REFERENCE.md`, `docs/WAV_PRESERVATION.md`).
 //! 5. MSRV (`Cargo.toml` + `xtask/Cargo.toml` vs `rust-toolchain.toml`, `README.md`,
-//!    `README.en.md`, `CONTRIBUTING.md`, `docs/WINDOWS_RELINK.md`, `AGENTS.md`).
+//!    `README.en.md`, `CONTRIBUTING.md`, `docs/WINDOWS_RELINK.md`, `docs/MACOS_RELINK.md`,
+//!    `AGENTS.md`).
 //! 6. Persistent data locations (`src/metadata/journal.rs`, `src/preset.rs`, `src/ui/theme.rs`
 //!    vs `README.md`, `README.en.md`, `docs/MCP_REFERENCE.md`, `SECURITY.md`, `AGENTS.md`,
 //!    optional `CLAUDE.md`).
-//! 7. Pinned LGPL crate versions (`Cargo.lock` vs `docs/WINDOWS_RELINK.md`, `README*.md`).
+//! 7. Pinned LGPL crate versions (`Cargo.lock` vs `docs/WINDOWS_RELINK.md`,
+//!    `docs/MACOS_RELINK.md`, `README*.md`).
 //! 8. GitHub operational config consistency (Renovate vs Dependabot removal; all labels
 //!    referenced by `renovate.json`, `labeler.yml`, `release.yml`, and `ISSUE_TEMPLATE/*.yml`
 //!    exist in `.github/labels.yml`).
@@ -59,6 +61,7 @@ pub struct DocFacts {
     pub version: String,
     pub release_repository: String,
     pub installer_asset_pattern: String,
+    pub macos_asset_pattern: String,
     pub relink_kit_asset_pattern: String,
     pub msrv: MsrvFacts,
     pub mcp: McpFacts,
@@ -267,6 +270,7 @@ pub fn extract_doc_facts(root: &Path) -> Result<DocFacts, String> {
         version,
         release_repository: APPROVED_RELEASE_REPOSITORY.to_owned(),
         installer_asset_pattern: format!("{product_name}_<version>_x64-setup.exe"),
+        macos_asset_pattern: format!("{product_name}_<version>_macos-arm64.zip"),
         relink_kit_asset_pattern: "v<version>-lgpl-relink-kit.zip".to_owned(),
         msrv: MsrvFacts {
             app: msrv_app,
@@ -856,6 +860,14 @@ fn check_msrv_docs(root: &Path, facts: &DocFacts, errors: &mut Vec<String>) {
             ],
         ),
         (
+            "docs/MACOS_RELINK.md",
+            "MSRV",
+            vec![
+                format!("MSRV {app} 以上"),
+                format!("`xtask` は {xtask} 以上"),
+            ],
+        ),
+        (
             "AGENTS.md",
             "MSRV",
             vec![
@@ -964,6 +976,7 @@ fn check_lgpl_crate_versions(root: &Path, facts: &DocFacts, errors: &mut Vec<Str
 
     for (file, sep) in [
         ("docs/WINDOWS_RELINK.md", '-'),
+        ("docs/MACOS_RELINK.md", '-'),
         (README_JA, ' '),
         (README_EN, ' '),
     ] {
@@ -2170,20 +2183,25 @@ fn check_no_stale_asset_versions(
     expected_ver: &str,
     errors: &mut Vec<String>,
 ) {
-    // Check `NomaYeah_<X.Y.Z>_x64-setup.exe`
-    let mut cursor = content;
-    while let Some(pos) = cursor.find("NomaYeah_") {
-        let rest = &cursor[pos + "NomaYeah_".len()..];
-        if let Some((ver, tail)) = rest.split_once("_x64-setup.exe") {
-            if is_semver_triple(ver) && ver != expected_ver {
-                errors.push(format!(
-                    "{file} references stale installer `NomaYeah_{ver}_x64-setup.exe`, \
-                     expected `{expected_ver}`"
-                ));
+    // Check `NomaYeah_<X.Y.Z>_x64-setup.exe` and `NomaYeah_<X.Y.Z>_macos-arm64.zip`
+    for (suffix, label) in [
+        ("_x64-setup.exe", "installer"),
+        ("_macos-arm64.zip", "macOS bundle"),
+    ] {
+        let mut cursor = content;
+        while let Some(pos) = cursor.find("NomaYeah_") {
+            let rest = &cursor[pos + "NomaYeah_".len()..];
+            if let Some((ver, tail)) = rest.split_once(suffix) {
+                if is_semver_triple(ver) && ver != expected_ver {
+                    errors.push(format!(
+                        "{file} references stale {label} `NomaYeah_{ver}{suffix}`, \
+                         expected `{expected_ver}`"
+                    ));
+                }
+                cursor = tail;
+            } else {
+                cursor = rest;
             }
-            cursor = tail;
-        } else {
-            cursor = rest;
         }
     }
 
@@ -2520,6 +2538,7 @@ mod tests {
         "docs/MCP_REFERENCE.md",
         "docs/WAV_PRESERVATION.md",
         "docs/WINDOWS_RELINK.md",
+        "docs/MACOS_RELINK.md",
         "src/mcp/tools.rs",
         "src/mcp/mod.rs",
         "src/pipeline/mod.rs",
@@ -3035,6 +3054,17 @@ mod tests {
             err.contains("docs/WINDOWS_RELINK.md LGPL crate version mismatch"),
             "got:\n{err}"
         );
+
+        let err = check_drift_after_replace(
+            temp.path(),
+            "docs/MACOS_RELINK.md",
+            "mp3lame-sys-0.1.11",
+            "mp3lame-sys-0.1.10",
+        );
+        assert!(
+            err.contains("docs/MACOS_RELINK.md LGPL crate version mismatch"),
+            "got:\n{err}"
+        );
     }
 
     #[test]
@@ -3106,6 +3136,17 @@ mod tests {
         );
         assert!(
             err.contains("site/llms.txt references stale installer"),
+            "got:\n{err}"
+        );
+
+        let err = check_drift_after_replace(
+            temp.path(),
+            "site/llms.txt",
+            "NomaYeah_1.5.0_x64-setup.exe",
+            "NomaYeah_1.4.0_macos-arm64.zip",
+        );
+        assert!(
+            err.contains("site/llms.txt references stale macOS bundle"),
             "got:\n{err}"
         );
 

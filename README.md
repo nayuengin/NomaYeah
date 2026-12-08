@@ -9,7 +9,7 @@
   <a href="https://github.com/nayuengin/noma-yeah/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/nayuengin/noma-yeah/ci.yml?branch=main&amp;label=CI&amp;style=flat-square&amp;labelColor=111C30" alt="CI の状態" /></a>
   <a href="./Cargo.toml"><img src="https://img.shields.io/badge/dynamic/toml?url=https%3A%2F%2Fraw.githubusercontent.com%2Fnayuengin%2FNomaYeah%2Fmain%2FCargo.toml&amp;query=%24.package%5B%27rust-version%27%5D&amp;suffix=%2B&amp;label=Rust&amp;color=F35B18&amp;style=flat-square&amp;labelColor=111C30" alt="必要な Rust の最小バージョン（Cargo.toml から取得）" /></a>
   <a href="./docs/MCP_REFERENCE.md"><img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fnayuengin%2FNomaYeah%2Fmain%2Fsite%2Ffacts.json&amp;query=%24.mcp.total_tools&amp;suffix=%20tools&amp;label=MCP&amp;color=F35B18&amp;style=flat-square&amp;labelColor=111C30" alt="MCP ツール数（site/facts.json から取得）" /></a>
-  <img src="https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011%20(x64)-58E2F4?style=flat-square&amp;labelColor=111C30" alt="対応環境: Windows 10 / 11（x64）" />
+  <img src="https://img.shields.io/badge/Platform-Windows%20(x64)%20%7C%20macOS%20(Apple%20Silicon)-58E2F4?style=flat-square&amp;labelColor=111C30" alt="対応環境: Windows 10 / 11（x64）・macOS（Apple Silicon）" />
   <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-58E2F4?style=flat-square&amp;labelColor=111C30" alt="ライセンス: MIT" /></a>
 </p>
 
@@ -52,11 +52,11 @@
 
 | 項目 | 要件 |
 | --- | --- |
-| **OS** | Windows 10（22H2 以降）/ Windows 11（x64）（公式サポート・配布バイナリ）、macOS（ソースビルド・ローカル実行対応） |
+| **OS** | Windows 10（22H2 以降）/ Windows 11（x64）（公式サポート・配布バイナリ）、macOS 12 以降（Apple Silicon / `aarch64-apple-darwin`、**ad-hoc 署名・公証なし・ベストエフォート提供**の配布バイナリおよびソースビルド対応；Intel Mac は対象外） |
 | **グラフィックス（GUI）** | OpenGL 2.0 以上に対応したドライバー（不足時は起動時にダイアログで案内します） |
-| **フォント（GUI）** | Windows 標準フォント（`Segoe UI` と `Yu Gothic UI`、なければ `Meiryo UI`）。macOS ソースビルド時は `/System/Library/Fonts` のシステムフォントを使用（いずれもフォント本体は同梱せず実行時に読み込みます） |
+| **フォント（GUI）** | Windows 標準フォント（`Segoe UI` と `Yu Gothic UI`、なければ `Meiryo UI`）。macOS は `/System/Library/Fonts` のシステムフォントを使用（いずれもフォント本体は同梱せず実行時に読み込みます） |
 
-公式サポートおよび配布バイナリ（NSIS インストーラー・LGPL 再リンクキット）の対象は **Windows 10（22H2 以降）/ Windows 11（x64）** です。**macOS でのソースビルドおよびローカル実行（`cargo build` / `cargo run` / `cargo test`）**にも対応しています。
+公式サポートの中心は **Windows 10（22H2 以降）/ Windows 11（x64）**（NSIS インストーラー）です。**macOS（Apple Silicon / `aarch64-apple-darwin`）** 向けには `.app` バンドルアーカイブ（`NomaYeah_<version>_macos-arm64.zip`、**ad-hoc 署名・公証なし・ベストエフォート提供**）およびソースビルド（`cargo build` / `cargo run` / `cargo test`）に対応しています（Intel Mac は対象外）。
 
 ## 最初の変換までの手順
 
@@ -74,8 +74,25 @@
 ## 入手方法（GitHub Releases）
 
 - **現行バージョン**: `v1.5.0`（変更履歴: [`CHANGELOG.md`](./CHANGELOG.md)）
-- Windows 用 NSIS インストーラー（`NomaYeah_<version>_x64-setup.exe`、`nomayeah.exe` と `nomayeah-mcp.exe` および `legal/` 文書を同梱）と、対応する LGPL 再リンクキット（`v<version>-lgpl-relink-kit.zip`）は、バイナリ配布開始後に [GitHub Releases](https://github.com/nayuengin/noma-yeah/releases) へ公開します。
-- バイナリの配布開始前は、下の「ソースからのビルド」手順でビルドして利用できます。
+- [GitHub Releases](https://github.com/nayuengin/noma-yeah/releases) からプラットフォーム別の配布物と共通の LGPL 再リンクキットを入手できます。
+  - **Windows (x64)**: `NomaYeah_<version>_x64-setup.exe`（NSIS インストーラー。`nomayeah.exe` と `nomayeah-mcp.exe` および `legal/` 文書を同梱）
+  - **macOS (Apple Silicon / `aarch64-apple-darwin`)**: `NomaYeah_<version>_macos-arm64.zip`（次回リリース以降で提供。`NomaYeah.app` 内に `nomayeah`・`nomayeah-mcp`・`Resources/legal/` 文書を同梱。**ad-hoc 署名・公証なし・ベストエフォート提供**、Intel Mac は対象外。`v1.5.0` まではソースビルドをご利用ください）
+  - **LGPL 再リンクキット（Windows / macOS 共通）**: `v<version>-lgpl-relink-kit.zip`（完全なアプリソース・`libmp3lame` ソース・ライセンス本文・Windows/macOS 再リンク手順・SHA-256 manifest を同梱）
+
+### macOS（Apple Silicon）へのインストールと Gatekeeper 回避手順
+
+> [!NOTE]
+> **macOS バイナリは ad-hoc 署名・公証なし・ベストエフォート提供です。**
+> Apple Developer Program による公証（Notarization）を行っていないため、ダウンロード直後の初回起動時に macOS の Gatekeeper 警告（「開発元を検証できないため開けません」または「壊れているため開けません」）が表示されます。
+
+1. `NomaYeah_<version>_macos-arm64.zip` を展開し、`NomaYeah.app` を `/Applications` へコピーします。
+2. 次のいずれかの方法で Gatekeeper の初回ブロックを解除します。
+   - **方法 A（システム設定）**: `NomaYeah.app` を一度開いて警告ダイアログを閉じたあと、**システム設定 → プライバシーとセキュリティ** の下部にある「**このまま開く**」をクリックして許可します。
+   - **方法 B（ターミナルで quarantine 属性を除去）**:
+     ```bash
+     xattr -dr com.apple.quarantine /Applications/NomaYeah.app
+     ```
+3. これで `NomaYeah.app` を起動できます。同梱のローカル MCP サーバーは `/Applications/NomaYeah.app/Contents/MacOS/nomayeah-mcp` です。
 
 ## 主な機能
 
@@ -114,7 +131,7 @@
 
 ## ローカル MCP サーバー連携（`nomayeah-mcp.exe`）
 
-NSIS インストーラーは `nomayeah.exe` と同じインストールフォルダー（既定 `%LOCALAPPDATA%\NomaYeah\`）へ `nomayeah-mcp.exe` を同梱します。
+Windows の NSIS インストーラーは `nomayeah.exe` と同じインストールフォルダー（既定 `%LOCALAPPDATA%\NomaYeah\`）へ `nomayeah-mcp.exe` を同梱します。macOS（Apple Silicon）の `.app` バンドルを `/Applications` へ配置した場合は `/Applications/NomaYeah.app/Contents/MacOS/nomayeah-mcp` を利用できます。
 
 > [!WARNING]
 > **Fail-Closed 設計**: 許可ディレクトリ（`--allow-dir`、`NOMAYEAH_ALLOWED_DIRS`、または `--accept-client-roots`）を 1 つも設定しない状態では、読み取りを含めすべてのファイル操作が拒否されます。
@@ -157,14 +174,14 @@ GUI 固有の対話機能（スピーカーでの試聴・A/B 再生、Windows E
 | UI 表示・試聴設定 | `%APPDATA%\nayuengin\NomaYeah\ui_prefs.json` | 環境変数 `NOMAYEAH_DATA_DIR` で上書き可 |
 | 直接編集 Undo ジャーナル | `%LOCALAPPDATA%\nayuengin\NomaYeah\undo\` | 環境変数 `NOMAYEAH_DATA_DIR` で上書き可（直近 20 バッチ / 500 MiB 上限 GC） |
 
-macOS（ソースビルド実行）を含む Unix 系では、XDG フォールバックとして `presets.json` / `ui_prefs.json` は `$XDG_CONFIG_HOME/nayuengin/NomaYeah/`（未設定時は `~/.config/nayuengin/NomaYeah/`）、Undo ジャーナルは `$XDG_DATA_HOME/nayuengin/NomaYeah/undo/`（未設定時は `~/.local/share/nayuengin/NomaYeah/undo/`）に保存されます（いずれも `NOMAYEAH_DATA_DIR` で上書き可）。
+macOS（配布 `.app` およびソースビルド実行）を含む Unix 系では、XDG フォールバックとして `presets.json` / `ui_prefs.json` は `$XDG_CONFIG_HOME/nayuengin/NomaYeah/`（未設定時は `~/.config/nayuengin/NomaYeah/`）、Undo ジャーナルは `$XDG_DATA_HOME/nayuengin/NomaYeah/undo/`（未設定時は `~/.local/share/nayuengin/NomaYeah/undo/`）に保存されます（いずれも `NOMAYEAH_DATA_DIR` で上書き可）。
 
 ## ソースからのビルド
 
 ### 前提環境
 
-- **OS**: Windows 10（22H2 以降）/ Windows 11（x64）（公式サポート・配布バイナリ対象）、または macOS（ソースビルド・ローカル実行対応）
-- **Rust**: **1.95 以降** の stable（`x86_64-pc-windows-msvc` / macOS）— `rustup default stable` で導入（開発ツール `xtask/` 単体は 1.88 以上）
+- **OS**: Windows 10（22H2 以降）/ Windows 11（x64）（公式サポート・配布バイナリ）、または macOS 12 以降（Apple Silicon / `aarch64-apple-darwin`、ad-hoc 署名・公証なし・ベストエフォート提供の配布バイナリおよびソースビルド対応）
+- **Rust**: **1.95 以降** の stable（`x86_64-pc-windows-msvc` / `aarch64-apple-darwin`）— `rustup default stable` で導入（開発ツール `xtask/` 単体は 1.88 以上）
 - **Visual Studio Build Tools 2022（Windows）**: 「C++ によるデスクトップ開発」および Windows SDK（同梱 C コーデックのビルドと、`build.rs` による `rc.exe` アイコン・バージョン埋め込みに必須）
 - **Xcode Command Line Tools（macOS）**: `xcode-select --install`（同梱 C コーデック LAME / libvorbis / libogg のコンパイルに必須）
 - **`cargo-deny`**: `cargo install --locked cargo-deny`（`cargo xtask verify` 実行時）
@@ -182,7 +199,9 @@ cargo run --bin nomayeah-mcp -- --allow-dir <dir>  # MCP サーバーをロー�
 cargo xtask verify                                 # 全 11 品質ゲート（Windows 向け。macOS 向け手順は CONTRIBUTING.md を参照）
 cargo xtask notices --check                        # THIRD_PARTY_NOTICES.md と Cargo.lock の一致検証（再生成は --check なし）
 cargo xtask dist-build                             # パス無し配布バイナリ生成（--profile dist）＋個人パス・静的 CRT・PDB 自動監査
-cargo xtask bundle                                 # パス無し配布バイナリ生成＋監査＋NSIS インストーラー生成（target/dist/bundle/nsis/）
+cargo xtask bundle                                 # Windows: パス無し配布バイナリ生成＋監査＋NSIS インストーラー生成（target/dist/bundle/nsis/）
+cargo xtask bundle-macos                           # macOS (arm64): パス無し配布ビルド＋監査＋NomaYeah.app 生成・ad-hoc 署名・zip 化
+cargo xtask verify-macos-bundle --zip <path> --expected-version <X.Y.Z>  # macOS バンドル ZIP・署名・MCP 疎通検証
 cargo xtask audit-paths <path>...                  # 任意のファイル／展開ディレクトリの個人パス・PE 衛生検査
 ```
 
@@ -190,9 +209,9 @@ cargo xtask audit-paths <path>...                  # 任意のファイル／展
 
 ### リリースと LGPL 再リンクキット
 
-`nayuengin/noma-yeah` の各バイナリ GitHub Release は `v<version>` タグ形式（例: `v1.5.0`）で作成され、同じタグから生成した Windows NSIS インストーラー（`NomaYeah_<version>_x64-setup.exe`）と LGPL 再リンクキット（`v<version>-lgpl-relink-kit.zip`）の 2 資産を添付します。過去版の受領者が後からでも対応キットを入手できるよう、公開済み Release の自動削除（剪定）は行いません。
+`nayuengin/noma-yeah` の各バイナリ GitHub Release は `v<version>` タグ形式（例: `v1.5.0`）で作成され、同じタグから生成した Windows NSIS インストーラー（`NomaYeah_<version>_x64-setup.exe`）、macOS Apple Silicon 用アプリバンドルアーカイブ（`NomaYeah_<version>_macos-arm64.zip`、ad-hoc 署名・公証なし・ベストエフォート提供）、および Windows / macOS 共通の LGPL 再リンクキット（`v<version>-lgpl-relink-kit.zip`）の 3 資産を添付します（`v1.5.0` は Windows NSIS＋再リンクキットの 2 資産）。過去版の受領者が後からでも対応キットを入手できるよう、公開済み Release の自動削除（剪定）は行いません。
 
-メンテナは clean な公開済み `vX.Y.Z` タグから `cargo xtask release --tag vX.Y.Z`（アップロードなしの検証には `--validate-only` / `--no-upload`）または **Release** GitHub Actions ワークフロー（`v[0-9]+.[0-9]+.[0-9]+` タグ push または `workflow_dispatch`［タグ一意確定時は `tag` 入力省略可］で起動し、公開前に必ず読み取り専用 `--no-upload` ドライラン検証を通過、公開ジョブのみ `environment: release`・`contents: write`）で公開できます。配布ビルドは `[profile.dist]`（`cargo xtask dist-build` / `cargo xtask bundle`）を使い、動的な `--remap-path-prefix`・`/PDBALTPATH:%_PDB%`・`+crt-static` 維持およびビルド後の個人パス／PE 自動監査（fail-closed）を通してビルド機の個人パス混入を防ぎます。
+メンテナは clean な公開済み `vX.Y.Z` タグから **Release** GitHub Actions ワークフロー（`v[0-9]+.[0-9]+.[0-9]+` タグ push または `workflow_dispatch`［タグ一意確定時は `tag` 入力省略可］で起動し、公開前に必ず読み取り専用の Windows `prepare` ドライランと macOS `prepare-macos` ビルド・検証ジョブを通過、公開ジョブのみ `environment: release`・`contents: write` で 3 資産を原子的に公開）または Windows ローカルの `cargo xtask release --tag vX.Y.Z`（事前検証には `--validate-only` / `--no-upload`）で公開できます。配布ビルドは `[profile.dist]`（`cargo xtask dist-build` / `cargo xtask bundle` / `cargo xtask bundle-macos`）を使い、動的な `--remap-path-prefix`（Windows はさらに `/PDBALTPATH:%_PDB%`・`+crt-static` 維持、macOS は Apple Clang `-ffile-prefix-map`）およびビルド後の個人パス・バイナリ衛生自動監査（fail-closed）を通してビルド機の個人パス混入を防ぎます。
 
 ## ドキュメント一覧
 
@@ -206,6 +225,7 @@ cargo xtask audit-paths <path>...                  # 任意のファイル／展
 | [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md) | 非自明な設計判断の記録（egui、RIFF、直接編集、MCP、試聴等） |
 | [`docs/TROUBLESHOOTING.md`](./docs/TROUBLESHOOTING.md) | ビルド・検証・実行時の既知のハマりどころと対処法 |
 | [`docs/WINDOWS_RELINK.md`](./docs/WINDOWS_RELINK.md) | LGPL（`libmp3lame`）差し替え・Windows 再リンク手順 |
+| [`docs/MACOS_RELINK.md`](./docs/MACOS_RELINK.md) | LGPL（`libmp3lame`）差し替え・macOS（Apple Silicon）再リンク手順 |
 | [`docs/MUTATION_TESTING.md`](./docs/MUTATION_TESTING.md) | `cargo-mutants` の導入・実行手順と履歴 |
 | [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md) | サードパーティ依存・C コーデック・NSIS インストーラーのライセンス告知 |
 | [`SECURITY.md`](./SECURITY.md) | 脆弱性報告手順（GitHub Private Vulnerability Reporting）と脅威モデル |
@@ -223,6 +243,6 @@ NomaYeah はコントリビューターのみなさまに支えられていま�
 
 NomaYeah 本体のソースコードおよびオリジナルアイコン素材（`assets/icons/`）は [MIT ライセンス](./LICENSE) で提供されます。
 
-MP3 エンコード機能は LAME 3.100 / libmp3lame（コンパイル対象のエンコーダー部のみ使用。大半のファイルは `LGPL-2.0-or-later`、`libmp3lame/gain_analysis.c`/`.h` は `LGPL-2.1-or-later`。任意の `mpglib` デコーダー feature は無効でバイナリにはリンクされませんが、再リンクキットには未改変の上流 `lame-3.100/` ツリー全体を含みます）を `mp3lame-sys 0.1.11`・`mp3lame-encoder 0.2.5`（`LGPL-3.0-only`）経由で静的リンクしています。各バイナリの GitHub Release には、同じタグの完全なアプリソース・LGPL クレートと LAME ソース・ライセンス本文・Windows 再リンク手順・SHA-256 manifest をまとめた `v<version>-lgpl-relink-kit.zip` を添付します。
+MP3 エンコード機能は LAME 3.100 / libmp3lame（コンパイル対象のエンコーダー部のみ使用。大半のファイルは `LGPL-2.0-or-later`、`libmp3lame/gain_analysis.c`/`.h` は `LGPL-2.1-or-later`。任意の `mpglib` デコーダー feature は無効でバイナリにはリンクされませんが、再リンクキットには未改変の上流 `lame-3.100/` ツリー全体を含みます）を `mp3lame-sys 0.1.11`・`mp3lame-encoder 0.2.5`（`LGPL-3.0-only`）経由で静的リンクしています。各バイナリの GitHub Release には、同じタグの完全なアプリソース・LGPL クレートと LAME ソース・ライセンス本文・Windows / macOS 再リンク手順・SHA-256 manifest をまとめた `v<version>-lgpl-relink-kit.zip` を添付します。
 
-このほか `vorbis_rs` / libvorbis（aoTuV） / libogg（`BSD-3-Clause`）、`flacenc` / `rmcp` / `cpal`（`Apache-2.0`）、Symphonia 0.6.1（`MPL-2.0`、未改変、GUI のみ）、`libloading`（`ISC`）、`foldhash`（`Zlib`）、`dpi`（`Apache-2.0 AND MIT`、`LICENSE-LIBM-MIT` 含む）、ICU4X（`Unicode-3.0`）、各種ソース・データ埋め込み告知（AccessKit の Chromium `BSD-3-Clause`、`image` の IJG `libjpeg` 9a 謝辞、W3C 仕様由来定義、Khronos EGL/WGL レジストリ、UCD 16/17 テーブル）、および NSIS 3.09 インストーラー本体と `nsis_tauri_utils.dll`（内蔵 TLS/暗号依存を含む）を使用しています。インストール先 `legal/` にも本体ライセンス・告知・GNU LGPL/GPL 本文（`GNU-LGPL-2.0.txt` / `GNU-LGPL-2.1.txt` / `GNU-LGPL-3.0.txt` / `GNU-GPL-3.0.txt`）・Windows 再リンク手順を同梱します。詳細は [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md) と [`docs/WINDOWS_RELINK.md`](./docs/WINDOWS_RELINK.md) を参照してください。
+このほか `vorbis_rs` / libvorbis（aoTuV） / libogg（`BSD-3-Clause`）、`flacenc` / `rmcp` / `cpal`（`Apache-2.0`）、Symphonia 0.6.1（`MPL-2.0`、未改変、GUI のみ）、`libloading`（`ISC`）、`foldhash`（`Zlib`）、`dpi`（`Apache-2.0 AND MIT`、`LICENSE-LIBM-MIT` 含む）、ICU4X（`Unicode-3.0`）、各種ソース・データ埋め込み告知（AccessKit の Chromium `BSD-3-Clause`、`image` の IJG `libjpeg` 9a 謝辞、W3C 仕様由来定義、Khronos EGL/WGL レジストリ、UCD 16/17 テーブル）、および NSIS 3.09 インストーラー本体と `nsis_tauri_utils.dll`（内蔵 TLS/暗号依存を含む）を使用しています。Windows インストール先の `legal/` および macOS `NomaYeah.app/Contents/Resources/legal/` にも本体ライセンス・告知・GNU LGPL/GPL 本文（`GNU-LGPL-2.0.txt` / `GNU-LGPL-2.1.txt` / `GNU-LGPL-3.0.txt` / `GNU-GPL-3.0.txt`）・プラットフォーム別再リンク手順を同梱します。詳細は [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md)・[`docs/WINDOWS_RELINK.md`](./docs/WINDOWS_RELINK.md)・[`docs/MACOS_RELINK.md`](./docs/MACOS_RELINK.md) を参照してください。

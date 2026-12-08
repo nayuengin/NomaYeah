@@ -46,7 +46,8 @@ const GATES: &[Gate] = &[
     Gate {
         name: "third-party-notices",
         kind: GateKind::Builtin {
-            description: "verify THIRD_PARTY_NOTICES.md matches Cargo.lock Windows runtime crates",
+            description:
+                "verify THIRD_PARTY_NOTICES.md matches Cargo.lock Windows & macOS runtime crates",
             run: notices::check,
         },
     },
