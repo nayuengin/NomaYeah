@@ -192,29 +192,29 @@ mod tests {
     #[test]
     fn parses_stable_and_prerelease_tags_according_to_tag_kind() {
         assert_eq!(
-            parse_release_tag("v1.4.2", TagKind::Stable).unwrap(),
-            "1.4.2"
+            parse_release_tag("v1.5.0", TagKind::Stable).unwrap(),
+            "1.5.0"
         );
         assert_eq!(
-            parse_release_tag("v1.4.2", TagKind::AnySemver).unwrap(),
-            "1.4.2"
+            parse_release_tag("v1.5.0", TagKind::AnySemver).unwrap(),
+            "1.5.0"
         );
         assert_eq!(
-            parse_release_tag("v1.4.2-rc.1", TagKind::AnySemver).unwrap(),
-            "1.4.2-rc.1"
+            parse_release_tag("v1.5.0-rc.1", TagKind::AnySemver).unwrap(),
+            "1.5.0-rc.1"
         );
 
-        assert!(parse_release_tag("v1.4.2-rc.1", TagKind::Stable).is_err());
+        assert!(parse_release_tag("v1.5.0-rc.1", TagKind::Stable).is_err());
         for bad in [
-            "wav-silence-normalizer-v1.4.2",
-            "1.4.2",
+            "wav-silence-normalizer-v1.5.0",
+            "1.5.0",
             "v1.4",
-            "v1.4.2.0",
-            "v1.4.2-",
-            "v1.4.2+build",
-            "v1.4.2-rc_1",
-            "vv1.4.2",
-            "other-v1.4.2",
+            "v1.5.0.0",
+            "v1.5.0-",
+            "v1.5.0+build",
+            "v1.5.0-rc_1",
+            "vv1.5.0",
+            "other-v1.5.0",
         ] {
             assert!(
                 parse_release_tag(bad, TagKind::AnySemver).is_err(),
@@ -269,10 +269,10 @@ mod tests {
             "WAV.Silence.Normalizer_1.3.0_x64-setup.exe"
         );
         assert_eq!(
-            expected_asset_names("NomaYeah", "1.4.2", "v1.4.2"),
+            expected_asset_names("NomaYeah", "1.5.0", "v1.5.0"),
             [
-                "NomaYeah_1.4.2_x64-setup.exe".to_owned(),
-                "v1.4.2-lgpl-relink-kit.zip".to_owned(),
+                "NomaYeah_1.5.0_x64-setup.exe".to_owned(),
+                "v1.5.0-lgpl-relink-kit.zip".to_owned(),
             ]
         );
     }
