@@ -78,7 +78,7 @@ impl DistEnv {
             env_path("RUSTUP_HOME").or_else(|| default_home.map(|dir| dir.join(".rustup")));
         let rustc_sysroot = Some(detect_rustc_sysroot(root)?);
 
-        let username = env_non_empty_string("USERNAME")
+        let raw_username = env_non_empty_string("USERNAME")
             .or_else(|| env_non_empty_string("USER"))
             .or_else(|| {
                 default_home
@@ -88,10 +88,13 @@ impl DistEnv {
                     .filter(|name| !name.is_empty())
                     .map(ToOwned::to_owned)
             });
+        let is_github_actions = env_non_empty_string("GITHUB_ACTIONS")
+            .is_some_and(|value| value.eq_ignore_ascii_case("true"));
+        let username = sanitize_detected_username(raw_username, is_github_actions);
         let computer_name =
             env_non_empty_string("COMPUTERNAME").or_else(|| env_non_empty_string("HOSTNAME"));
 
-        Ok(Self {
+        Ok(DistEnv {
             repo_root: root.to_path_buf(),
             target_dir,
             user_profile,
@@ -107,6 +110,14 @@ impl DistEnv {
             computer_name,
         })
     }
+}
+
+/// Drops GitHub Actions' generic `runner` login name from standalone substring checks so common
+/// English identifiers inside dependencies (e.g. `event_loop/runner.rs`) do not false-positive.
+/// Full host paths such as `/Users/runner` remain strictly audited via `host_path_hits` and
+/// `generic_users_hits`.
+fn sanitize_detected_username(username: Option<String>, is_github_actions: bool) -> Option<String> {
+    username.filter(|name| !(is_github_actions && name.eq_ignore_ascii_case("runner")))
 }
 
 /// Output of a verified pathless distribution build (`cargo build --profile dist --locked`).
@@ -1638,6 +1649,19 @@ mod tests {
         assert_eq!(
             build_c_prefix_map_cflags(&rules),
             "-ffile-prefix-map=/Users/alice=/home -ffile-prefix-map=/Users/alice/.cargo=/cargo"
+        );
+
+        assert_eq!(
+            sanitize_detected_username(Some("runner".to_owned()), true),
+            None
+        );
+        assert_eq!(
+            sanitize_detected_username(Some("runner".to_owned()), false),
+            Some("runner".to_owned())
+        );
+        assert_eq!(
+            sanitize_detected_username(Some("runneradmin".to_owned()), true),
+            Some("runneradmin".to_owned())
         );
     }
 }

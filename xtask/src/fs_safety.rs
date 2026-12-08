@@ -12,19 +12,17 @@ use std::path::{Path, PathBuf};
 const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x0400;
 
 /// Returns `true` if `metadata` represents a symlink or (on Windows) an NTFS reparse point.
+#[cfg(windows)]
 pub fn is_link_like(metadata: &Metadata) -> bool {
-    if metadata.file_type().is_symlink() {
-        return true;
-    }
-    #[cfg(windows)]
-    {
-        use std::os::windows::fs::MetadataExt;
-        (metadata.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT) != 0
-    }
-    #[cfg(not(windows))]
-    {
-        false
-    }
+    use std::os::windows::fs::MetadataExt;
+    metadata.file_type().is_symlink()
+        || (metadata.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT) != 0
+}
+
+/// Returns `true` if `metadata` represents a symlink.
+#[cfg(not(windows))]
+pub fn is_link_like(metadata: &Metadata) -> bool {
+    metadata.file_type().is_symlink()
 }
 
 /// Returns `true` when `path` is one of macOS's standard system root symlinks
