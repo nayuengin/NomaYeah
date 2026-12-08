@@ -2156,7 +2156,7 @@ mod tests {
         );
         assert!(
             ci.contains("macos-arm64:")
-                && ci.contains("runs-on: macos-15")
+                && ci.contains("runs-on: macos-26")
                 && ci.contains("cargo xtask bundle-macos")
                 && ci.contains("cargo xtask verify-macos-bundle"),
             "ci.yml must run a macOS Apple Silicon build, test, and bundle verification job"
@@ -2269,7 +2269,7 @@ mod tests {
             "release.yml prepare job must unconditionally run read-only `--no-upload` dry-run safety valve before publish"
         );
         assert!(
-            prepare_macos_section.contains("runs-on: macos-15")
+            prepare_macos_section.contains("runs-on: macos-26")
                 && prepare_macos_section.contains("cargo xtask bundle-macos")
                 && prepare_macos_section.contains("cargo xtask verify-macos-bundle"),
             "release.yml prepare-macos job must build and verify the macOS arm64 bundle before publish"
