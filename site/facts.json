@@ -2,7 +2,7 @@
   "product_name": "NomaYeah",
   "package_name": "wav-silence-normalizer",
   "identifier": "io.github.nayuengin.nomayeah",
-  "version": "1.5.0",
+  "version": "1.5.1",
   "release_repository": "nayuengin/noma-yeah",
   "installer_asset_pattern": "NomaYeah_<version>_x64-setup.exe",
   "macos_asset_pattern": "NomaYeah_<version>_macos-arm64.zip",
