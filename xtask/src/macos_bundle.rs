@@ -1038,7 +1038,7 @@ mod tests {
     fn sample_contract() -> PackagerContract {
         PackagerContract {
             package_name: "wav-silence-normalizer".to_owned(),
-            version: "1.5.0".to_owned(),
+            version: "1.5.1".to_owned(),
             product_name: "NomaYeah".to_owned(),
             identifier: "io.github.nayuengin.nomayeah".to_owned(),
             main_binary_name: MAIN_BINARY_NAME.to_owned(),
@@ -1087,7 +1087,7 @@ mod tests {
             "<key>CFBundleIdentifier</key>\n\t<string>io.github.nayuengin.nomayeah</string>"
         ));
         assert!(plist.contains("<key>CFBundleExecutable</key>\n\t<string>nomayeah</string>"));
-        assert!(plist.contains("<key>CFBundleShortVersionString</key>\n\t<string>1.5.0</string>"));
+        assert!(plist.contains("<key>CFBundleShortVersionString</key>\n\t<string>1.5.1</string>"));
         assert!(plist.contains("<key>LSMinimumSystemVersion</key>\n\t<string>12.0</string>"));
         assert!(plist.contains("<key>NSHighResolutionCapable</key>\n\t<true/>"));
     }
@@ -1098,8 +1098,8 @@ mod tests {
         let contract = sample_contract();
         let app = write_synthetic_app_bundle(temp.path(), &contract);
 
-        let zip1 = temp.path().join("NomaYeah_1.5.0_macos-arm64.zip");
-        let zip2 = temp.path().join("NomaYeah_1.5.0_macos-arm64-2.zip");
+        let zip1 = temp.path().join("NomaYeah_1.5.1_macos-arm64.zip");
+        let zip2 = temp.path().join("NomaYeah_1.5.1_macos-arm64-2.zip");
         zip_app_bundle_deterministically(&app, &zip1).unwrap();
         zip_app_bundle_deterministically(&app, &zip2).unwrap();
 
@@ -1114,7 +1114,7 @@ mod tests {
         fs::remove_file(app.join("Contents/Resources/legal/MACOS_RELINK.md")).unwrap();
         let bad_legal = temp.path().join("bad-legal.zip");
         zip_app_bundle_deterministically(&app, &bad_legal).unwrap();
-        let err = verify_zip_structure(&bad_legal, &contract.identifier, "1.5.0").unwrap_err();
+        let err = verify_zip_structure(&bad_legal, &contract.identifier, "1.5.1").unwrap_err();
         assert!(err.contains("MACOS_RELINK.md"), "{err}");
 
         // Missing _CodeSignature/CodeResources must fail.
@@ -1126,7 +1126,7 @@ mod tests {
         fs::remove_file(app.join("Contents/_CodeSignature/CodeResources")).unwrap();
         let unsigned = temp.path().join("unsigned.zip");
         zip_app_bundle_deterministically(&app, &unsigned).unwrap();
-        let err = verify_zip_structure(&unsigned, &contract.identifier, "1.5.0").unwrap_err();
+        let err = verify_zip_structure(&unsigned, &contract.identifier, "1.5.1").unwrap_err();
         assert!(err.contains("CodeResources"), "{err}");
     }
 
@@ -1139,13 +1139,13 @@ mod tests {
 
         let verify = parse_verify_args(&[
             "--zip",
-            "NomaYeah_1.5.0_macos-arm64.zip",
+            "NomaYeah_1.5.1_macos-arm64.zip",
             "--expected-version",
-            "1.5.0",
+            "1.5.1",
         ])
         .unwrap();
-        assert_eq!(verify.expected_version, "1.5.0");
-        assert!(verify.zip_path.ends_with("NomaYeah_1.5.0_macos-arm64.zip"));
+        assert_eq!(verify.expected_version, "1.5.1");
+        assert!(verify.zip_path.ends_with("NomaYeah_1.5.1_macos-arm64.zip"));
         assert!(parse_verify_args(&["--zip", "a.zip"]).is_err());
     }
 }

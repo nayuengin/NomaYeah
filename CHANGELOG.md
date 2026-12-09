@@ -5,6 +5,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.5.1] - 2026-12-09
+
 ### Added
 
 - **macOS Apple Silicon (`aarch64-apple-darwin`) prebuilt binary distribution (best-effort, ad-hoc signed, not notarized)**:

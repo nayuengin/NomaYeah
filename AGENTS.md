@@ -29,7 +29,7 @@
   - 直接編集 Undo ジャーナル: `%LOCALAPPDATA%\nayuengin\NomaYeah\undo\`
   - いずれも環境変数 `NOMAYEAH_DATA_DIR` でルートを上書き可能
 - **対象スコープ・MSRV**: 公式サポートの中心は Windows 10 (22H2+) / Windows 11 x64（NSIS インストーラー・OpenGL 2.0+・標準 Windows フォント `Segoe UI` / `Yu Gothic UI`）。macOS 12 以降（Apple Silicon / `aarch64-apple-darwin`）向けには ad-hoc 署名・公証なし・ベストエフォート提供の `.app` バンドルアーカイブ（`NomaYeah_<version>_macos-arm64.zip`）およびソースビルド（`cargo build` / `cargo run` / `cargo test`、`/System/Library/Fonts` 実行時読込）に対応（Intel Mac は対象外）。MSRV は本体 **Rust 1.95**、`xtask/` 単体は **Rust 1.88**
-- **サポート方針**: 最新の `main` と直近 3 つの GitHub Release（`1.5.0` 以降）を対象とし、ベストエフォート（SLA なし）。セマンティックバージョニングに従い、破壊的変更はメジャーバージョンでのみ行う。過去版の LGPL 再リンクキット維持のため公開済み Release は削除しない
+- **サポート方針**: 最新の `main` と直近 3 つの GitHub Release（`1.5.1` 以降）を対象とし、ベストエフォート（SLA なし）。セマンティックバージョニングに従い、破壊的変更はメジャーバージョンでのみ行う。過去版の LGPL 再リンクキット維持のため公開済み Release は削除しない
 
 ---
 

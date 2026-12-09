@@ -73,10 +73,10 @@
 
 ## 入手方法（GitHub Releases）
 
-- **現行バージョン**: `v1.5.0`（変更履歴: [`CHANGELOG.md`](./CHANGELOG.md)）
+- **現行バージョン**: `v1.5.1`（変更履歴: [`CHANGELOG.md`](./CHANGELOG.md)）
 - [GitHub Releases](https://github.com/nayuengin/noma-yeah/releases) からプラットフォーム別の配布物と共通の LGPL 再リンクキットを入手できます。
   - **Windows (x64)**: `NomaYeah_<version>_x64-setup.exe`（NSIS インストーラー。`nomayeah.exe` と `nomayeah-mcp.exe` および `legal/` 文書を同梱）
-  - **macOS (Apple Silicon / `aarch64-apple-darwin`)**: `NomaYeah_<version>_macos-arm64.zip`（次回リリース以降で提供。`NomaYeah.app` 内に `nomayeah`・`nomayeah-mcp`・`Resources/legal/` 文書を同梱。**ad-hoc 署名・公証なし・ベストエフォート提供**、Intel Mac は対象外。`v1.5.0` まではソースビルドをご利用ください）
+  - **macOS (Apple Silicon / `aarch64-apple-darwin`)**: `NomaYeah_<version>_macos-arm64.zip`（次回リリース以降で提供。`NomaYeah.app` 内に `nomayeah`・`nomayeah-mcp`・`Resources/legal/` 文書を同梱。**ad-hoc 署名・公証なし・ベストエフォート提供**、Intel Mac は対象外。`v1.5.1` まではソースビルドをご利用ください）
   - **LGPL 再リンクキット（Windows / macOS 共通）**: `v<version>-lgpl-relink-kit.zip`（完全なアプリソース・`libmp3lame` ソース・ライセンス本文・Windows/macOS 再リンク手順・SHA-256 manifest を同梱）
 
 ### macOS（Apple Silicon）へのインストールと Gatekeeper 回避手順
@@ -209,7 +209,7 @@ cargo xtask audit-paths <path>...                  # 任意のファイル／展
 
 ### リリースと LGPL 再リンクキット
 
-`nayuengin/noma-yeah` の各バイナリ GitHub Release は `v<version>` タグ形式（例: `v1.5.0`）で作成され、同じタグから生成した Windows NSIS インストーラー（`NomaYeah_<version>_x64-setup.exe`）、macOS Apple Silicon 用アプリバンドルアーカイブ（`NomaYeah_<version>_macos-arm64.zip`、ad-hoc 署名・公証なし・ベストエフォート提供）、および Windows / macOS 共通の LGPL 再リンクキット（`v<version>-lgpl-relink-kit.zip`）の 3 資産を添付します（`v1.5.0` は Windows NSIS＋再リンクキットの 2 資産）。過去版の受領者が後からでも対応キットを入手できるよう、公開済み Release の自動削除（剪定）は行いません。
+`nayuengin/noma-yeah` の各バイナリ GitHub Release は `v<version>` タグ形式（例: `v1.5.1`）で作成され、同じタグから生成した Windows NSIS インストーラー（`NomaYeah_<version>_x64-setup.exe`）、macOS Apple Silicon 用アプリバンドルアーカイブ（`NomaYeah_<version>_macos-arm64.zip`、ad-hoc 署名・公証なし・ベストエフォート提供）、および Windows / macOS 共通の LGPL 再リンクキット（`v<version>-lgpl-relink-kit.zip`）の 3 資産を添付します（`v1.5.1` は Windows NSIS＋再リンクキットの 2 資産）。過去版の受領者が後からでも対応キットを入手できるよう、公開済み Release の自動削除（剪定）は行いません。
 
 メンテナは clean な公開済み `vX.Y.Z` タグから **Release** GitHub Actions ワークフロー（`v[0-9]+.[0-9]+.[0-9]+` タグ push または `workflow_dispatch`［タグ一意確定時は `tag` 入力省略可］で起動し、公開前に必ず読み取り専用の Windows `prepare` ドライランと macOS `prepare-macos` ビルド・検証ジョブを通過、公開ジョブのみ `environment: release`・`contents: write` で 3 資産を原子的に公開）または Windows ローカルの `cargo xtask release --tag vX.Y.Z`（事前検証には `--validate-only` / `--no-upload`）で公開できます。配布ビルドは `[profile.dist]`（`cargo xtask dist-build` / `cargo xtask bundle` / `cargo xtask bundle-macos`）を使い、動的な `--remap-path-prefix`（Windows はさらに `/PDBALTPATH:%_PDB%`・`+crt-static` 維持、macOS は Apple Clang `-ffile-prefix-map`）およびビルド後の個人パス・バイナリ衛生自動監査（fail-closed）を通してビルド機の個人パス混入を防ぎます。
 

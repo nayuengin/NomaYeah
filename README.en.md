@@ -77,10 +77,10 @@ Primary official support targets **Windows 10 (22H2+) / Windows 11 (x64)** (NSIS
 
 ## Downloads & Releases
 
-- **Current version**: `v1.5.0` (see [`CHANGELOG.md`](./CHANGELOG.md))
+- **Current version**: `v1.5.1` (see [`CHANGELOG.md`](./CHANGELOG.md))
 - Prebuilt archives and the shared LGPL relink kit are published on [GitHub Releases](https://github.com/nayuengin/noma-yeah/releases):
   - **Windows (x64)**: `NomaYeah_<version>_x64-setup.exe` (NSIS installer bundling `nomayeah.exe`, `nomayeah-mcp.exe`, and `legal/` notices)
-  - **macOS (Apple Silicon / `aarch64-apple-darwin`)**: `NomaYeah_<version>_macos-arm64.zip` (available starting from the next release after `v1.5.0`; contains `NomaYeah.app` with `nomayeah`, `nomayeah-mcp`, and `Contents/Resources/legal/` notices — **ad-hoc signed, not notarized, best-effort**; Intel Macs are out of scope; for `v1.5.0`, build from source)
+  - **macOS (Apple Silicon / `aarch64-apple-darwin`)**: `NomaYeah_<version>_macos-arm64.zip` (available starting from the next release after `v1.5.1`; contains `NomaYeah.app` with `nomayeah`, `nomayeah-mcp`, and `Contents/Resources/legal/` notices — **ad-hoc signed, not notarized, best-effort**; Intel Macs are out of scope; for `v1.5.1`, build from source)
   - **LGPL relink kit (Windows & macOS)**: `v<version>-lgpl-relink-kit.zip` (complete application source, LGPL crate & LAME 3.100 sources, license texts, Windows/macOS relinking guides, and SHA-256 manifest)
 
 ### macOS (Apple Silicon) Installation & Gatekeeper Workaround
@@ -215,7 +215,7 @@ For optional mutation testing (`cargo-mutants`), see [`docs/MUTATION_TESTING.md`
 
 ### Release & LGPL Relink Kit
 
-Each binary GitHub Release on `nayuengin/noma-yeah` uses the `v<version>` tag format (for example `v1.5.0`) and ships three assets built from the same tag: the Windows NSIS installer (`NomaYeah_<version>_x64-setup.exe`), the macOS Apple Silicon app bundle archive (`NomaYeah_<version>_macos-arm64.zip` — ad-hoc signed, not notarized, best-effort), and the shared Windows/macOS LGPL relink kit (`v<version>-lgpl-relink-kit.zip`; `v1.5.0` shipped the Windows NSIS installer and relink kit). Published releases are retained without pruning so recipients of any distributed binary can always obtain its matching LGPL relink kit.
+Each binary GitHub Release on `nayuengin/noma-yeah` uses the `v<version>` tag format (for example `v1.5.1`) and ships three assets built from the same tag: the Windows NSIS installer (`NomaYeah_<version>_x64-setup.exe`), the macOS Apple Silicon app bundle archive (`NomaYeah_<version>_macos-arm64.zip` — ad-hoc signed, not notarized, best-effort), and the shared Windows/macOS LGPL relink kit (`v<version>-lgpl-relink-kit.zip`; `v1.5.1` shipped the Windows NSIS installer and relink kit). Published releases are retained without pruning so recipients of any distributed binary can always obtain its matching LGPL relink kit.
 
 Maintainers can verify or publish a release from a clean, pushed `vX.Y.Z` tag via the **Release** GitHub Actions workflow (triggered on `v[0-9]+.[0-9]+.[0-9]+` tag push or manual `workflow_dispatch` with optional `tag` when uniquely determined; parallel read-only Windows `prepare` and macOS `prepare-macos` build/verification jobs gate the `publish` job, which alone holds `contents: write` under `environment: release` and atomically publishes and SHA-256-verifies all three assets) or locally on Windows via `cargo xtask release --tag vX.Y.Z` (`--validate-only` and `--no-upload` run preflight or local build/smoke without uploading). Distribution builds run through `[profile.dist]` (`cargo xtask dist-build` / `cargo xtask bundle` / `cargo xtask bundle-macos`) with dynamic `--remap-path-prefix` rules (plus `/PDBALTPATH:%_PDB%` and preserved `+crt-static` on Windows, or Apple Clang `-ffile-prefix-map` on macOS) and automated fail-closed personal-path and binary hygiene checks so build-machine paths are not embedded in shipped artifacts.
 

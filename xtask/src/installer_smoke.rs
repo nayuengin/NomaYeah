@@ -1228,16 +1228,16 @@ mod tests {
                 arp_entries: Vec::new(),
                 existing_dirs: BTreeSet::new(),
                 existing_files: BTreeSet::new(),
-                pe_versions: vec!["1.5.0".to_owned(), "1.5.0.0".to_owned()],
+                pe_versions: vec!["1.5.1".to_owned(), "1.5.1.0".to_owned()],
                 mcp_pe_versions: None,
                 mcp_version_output: CapturedOutput {
                     exit_code: 0,
-                    stdout: format!("{DEFAULT_MCP_BINARY} 1.5.0\n"),
+                    stdout: format!("{DEFAULT_MCP_BINARY} 1.5.1\n"),
                     stderr: String::new(),
                 },
                 mcp_probe: Ok(McpInitializeProbe {
                     server_name: Some("nomayeah".to_owned()),
-                    server_version: Some("1.5.0".to_owned()),
+                    server_version: Some("1.5.1".to_owned()),
                     has_tools_capability: true,
                     exit_code: 0,
                 }),
@@ -1278,7 +1278,7 @@ mod tests {
                     "\"{}\"",
                     self.install_dir.join("uninstall.exe").display()
                 )),
-                display_version: Some("1.5.0".to_owned()),
+                display_version: Some("1.5.1".to_owned()),
             });
         }
 
@@ -1405,8 +1405,8 @@ mod tests {
 
     fn sample_options(root: &Path) -> SmokeOptions {
         SmokeOptions {
-            installer_path: root.join(format!("{DEFAULT_PRODUCT_NAME}_1.5.0_x64-setup.exe")),
-            expected_version: "1.5.0".to_owned(),
+            installer_path: root.join(format!("{DEFAULT_PRODUCT_NAME}_1.5.1_x64-setup.exe")),
+            expected_version: "1.5.1".to_owned(),
             product_name: DEFAULT_PRODUCT_NAME.to_owned(),
             main_binary_name: DEFAULT_MAIN_BINARY.to_owned(),
             mcp_binary_name: DEFAULT_MCP_BINARY.to_owned(),
@@ -1422,12 +1422,12 @@ mod tests {
             "--installer",
             "bundle/setup.exe",
             "--expected-version",
-            "1.5.0",
+            "1.5.1",
             "--log",
             "logs/nsis.log",
         ])
         .unwrap();
-        assert_eq!(parsed.expected_version, "1.5.0");
+        assert_eq!(parsed.expected_version, "1.5.1");
         assert_eq!(parsed.product_name, DEFAULT_PRODUCT_NAME);
         assert_eq!(parsed.main_binary_name, DEFAULT_MAIN_BINARY);
         assert_eq!(parsed.mcp_binary_name, DEFAULT_MCP_BINARY);
@@ -1438,7 +1438,7 @@ mod tests {
             "--installer",
             "bundle/setup.msi",
             "--expected-version",
-            "1.5.0",
+            "1.5.1",
             "--log",
             "logs/msi.log",
         ])
@@ -1451,7 +1451,7 @@ mod tests {
             "--installer",
             "bundle/setup.exe",
             "--expected-version",
-            "v1.5.0",
+            "v1.5.1",
             "--log",
             "logs/nsis.log",
         ])
@@ -1491,19 +1491,19 @@ mod tests {
         let mut logger = VecLogger::default();
         let exe = Path::new("app.exe");
 
-        assert!(assert_version_match(exe, &["1.5.0.0".to_owned()], "1.5.0", &mut logger).is_ok());
+        assert!(assert_version_match(exe, &["1.5.1.0".to_owned()], "1.5.1", &mut logger).is_ok());
         assert!(assert_version_match(
             exe,
-            &["2.0.0".to_owned(), "1.5.0.99".to_owned()],
-            "1.5.0",
+            &["2.0.0".to_owned(), "1.5.1.99".to_owned()],
+            "1.5.1",
             &mut logger
         )
         .is_ok());
-        assert!(assert_version_match(exe, &[], "1.5.0", &mut logger)
+        assert!(assert_version_match(exe, &[], "1.5.1", &mut logger)
             .unwrap_err()
             .contains("no ProductVersion/FileVersion"));
         assert!(
-            assert_version_match(exe, &["1.3.0.0".to_owned()], "1.5.0", &mut logger)
+            assert_version_match(exe, &["1.3.0.0".to_owned()], "1.5.1", &mut logger)
                 .unwrap_err()
                 .contains("version mismatch")
         );
@@ -1564,7 +1564,7 @@ mod tests {
         let mut bad_stdio_host = FakeSmokeHost::new(temp.path());
         bad_stdio_host.mcp_probe = Ok(McpInitializeProbe {
             server_name: Some("nomayeah".to_owned()),
-            server_version: Some("1.5.0".to_owned()),
+            server_version: Some("1.5.1".to_owned()),
             has_tools_capability: false,
             exit_code: 0,
         });
@@ -1575,10 +1575,10 @@ mod tests {
 
     #[test]
     fn parses_mcp_initialize_json_rpc_responses() {
-        let ok_line = r#"{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2025-11-25","capabilities":{"tools":{}},"serverInfo":{"name":"nomayeah","version":"1.5.0"}}}"#;
+        let ok_line = r#"{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2025-11-25","capabilities":{"tools":{}},"serverInfo":{"name":"nomayeah","version":"1.5.1"}}}"#;
         let (name, version, has_tools) = parse_mcp_initialize_response(ok_line).unwrap();
         assert_eq!(name.as_deref(), Some("nomayeah"));
-        assert_eq!(version.as_deref(), Some("1.5.0"));
+        assert_eq!(version.as_deref(), Some("1.5.1"));
         assert!(has_tools);
 
         let err_line = r#"{"jsonrpc":"2.0","id":1,"error":{"code":-32600,"message":"bad"}}"#;
