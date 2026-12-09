@@ -18,10 +18,11 @@ pub const EXPECTED_ASSET_COUNT: usize = 2;
 pub const SOURCE_PACKAGES: [&str; 2] = ["mp3lame-encoder", "mp3lame-sys"];
 
 /// Legal and relinking documents embedded under `legal/` inside the relink kit.
-pub const RELINK_KIT_LEGAL_FILES: [&str; 7] = [
+pub const RELINK_KIT_LEGAL_FILES: [&str; 8] = [
     "LICENSE",
     "THIRD_PARTY_NOTICES.md",
     "docs/WINDOWS_RELINK.md",
+    "docs/MACOS_RELINK.md",
     "licenses/GNU-LGPL-2.0.txt",
     "licenses/GNU-LGPL-2.1.txt",
     "licenses/GNU-LGPL-3.0.txt",
@@ -115,6 +116,10 @@ pub fn expected_nsis_asset_name(product_name: &str, version: &str) -> String {
     format!("{product_name}_{version}_x64-setup.exe")
 }
 
+pub fn expected_macos_asset_name(product_name: &str, version: &str) -> String {
+    format!("{product_name}_{version}_macos-arm64.zip")
+}
+
 pub fn expected_relink_kit_asset_name(tag: &str) -> String {
     format!("{tag}-lgpl-relink-kit.zip")
 }
@@ -128,6 +133,21 @@ pub fn expected_asset_names(
         expected_nsis_asset_name(product_name, version),
         expected_relink_kit_asset_name(tag),
     ]
+}
+
+/// Expected asset filenames when an optional macOS arm64 bundle archive is included alongside the
+/// Windows NSIS installer and LGPL relink kit.
+pub fn expected_asset_names_with_macos(
+    product_name: &str,
+    version: &str,
+    tag: &str,
+    include_macos: bool,
+) -> Vec<String> {
+    let mut names = expected_asset_names(product_name, version, tag).to_vec();
+    if include_macos {
+        names.push(expected_macos_asset_name(product_name, version));
+    }
+    names
 }
 
 /// Mirrors GitHub's release-asset filename normalization (spaces become periods).
@@ -273,6 +293,18 @@ mod tests {
             [
                 "NomaYeah_1.5.0_x64-setup.exe".to_owned(),
                 "v1.5.0-lgpl-relink-kit.zip".to_owned(),
+            ]
+        );
+        assert_eq!(
+            expected_macos_asset_name("NomaYeah", "1.5.0"),
+            "NomaYeah_1.5.0_macos-arm64.zip"
+        );
+        assert_eq!(
+            expected_asset_names_with_macos("NomaYeah", "1.5.0", "v1.5.0", true),
+            vec![
+                "NomaYeah_1.5.0_x64-setup.exe".to_owned(),
+                "v1.5.0-lgpl-relink-kit.zip".to_owned(),
+                "NomaYeah_1.5.0_macos-arm64.zip".to_owned(),
             ]
         );
     }

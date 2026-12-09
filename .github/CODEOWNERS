@@ -43,4 +43,5 @@
 /xtask/src/fs_safety.rs      @nayuengin
 /xtask/src/dist_build.rs     @nayuengin
 /xtask/src/bundle.rs         @nayuengin
+/xtask/src/macos_bundle.rs   @nayuengin
 /xtask/src/release/          @nayuengin

@@ -46,7 +46,13 @@
       "title": "Installation & Build",
       "section": "Downloads & release assets",
       "href": "installation.html#releases",
-      "keywords": "Downloads & release assets Downloads & release assets The current version is v1.5.0 . Once binary distribution starts, each v<version> tag on GitHub Releases ships two matching assets: Asset Contents NomaYeah_1.5.0_x64-setup.exe Per-user ( currentUser ) Windows NSIS installer. Installs nomayeah.exe , nomayeah-mcp.exe , and 7 legal documents under legal/ into %LOCALAPPDATA%\\NomaYeah\\ by default. v1.5.0-lgpl-relink-kit.zip Complete application source for the exact tag, LGPL crates and LAME 3.100 source, license texts, Windows relinking guide, and SHA-256 manifest. Build from source until installers are live Until prebuilt installers appear on GitHub Releases, compile nomayeah.exe and nomayeah-mcp.exe locally using the steps below. Published releases are never pruned so past recipients can always retrieve their matching LGPL relink kit."
+      "keywords": "Downloads & release assets NomaYeah_1.5.0_x64-setup.exe NomaYeah_<version>_macos-arm64.zip v1.5.0-lgpl-relink-kit.zip macOS Apple Silicon aarch64-apple-darwin ad-hoc signed not notarized best-effort Intel Mac out of scope GitHub Releases"
+    },
+    {
+      "title": "Installation & Build",
+      "section": "macOS (Apple Silicon) installation & Gatekeeper workaround",
+      "href": "installation.html#macos-gatekeeper",
+      "keywords": "macOS Apple Silicon NomaYeah.app Gatekeeper Open Anyway xattr -dr com.apple.quarantine /Applications/NomaYeah.app ad-hoc signed not notarized best-effort codesign nomayeah-mcp"
     },
     {
       "title": "Installation & Build",
@@ -244,7 +250,7 @@
       "title": "Troubleshooting",
       "section": "Runtime & UI issues",
       "href": "troubleshooting.html#runtime",
-      "keywords": "Runtime & UI issues Runtime & UI issues App exits on launch with an OpenGL display error dialog The GUI renders with eframe / glow (OpenGL 2.0+). Headless VMs, some remote desktop setups, and outdated GPU drivers fail OpenGL initialization. Update your graphics driver or enable 3D acceleration in your VM before launching nomayeah.exe . UI tests panic with missing glyph NomaYeah does not bundle fonts; it loads Segoe UI and Yu Gothic UI (or Meiryo UI ) from %WINDIR%\\Fonts at runtime. Run cargo test on Windows with Japanese supplemental UI fonts installed."
+      "keywords": "Runtime & UI issues macOS Gatekeeper cannot be verified damaged ad-hoc signed not notarized best-effort Open Anyway xattr -dr com.apple.quarantine /Applications/NomaYeah.app OpenGL display error dialog UI tests missing glyph Segoe UI Yu Gothic UI"
     },
     {
       "title": "Troubleshooting",
@@ -278,9 +284,9 @@
     },
     {
       "title": "License, Security & Support Policy",
-      "section": "Windows LGPL relink kit",
+      "section": "Windows & macOS LGPL relink kit",
       "href": "project.html#relink",
-      "keywords": "Windows LGPL relink kit Windows LGPL relink kit Every binary GitHub Release includes v1.5.0-lgpl-relink-kit.zip built from the same tag, containing full application source, mp3lame-encoder-0.2.5 , mp3lame-sys-0.1.11 , LAME 3.100 source, GNU LGPL/GPL license texts, Windows relinking instructions, and a SHA-256 manifest. Windows relinking prerequisites: Windows 10/11, Rust stable (MSRV 1.95+; xtask 1.88+), and Visual Studio Build Tools 2022 (C++ workload + Windows SDK). Standard macOS source builds use Rust 1.95+ and Xcode Command Line Tools. Verify the kit Check SHA256SUMS.txt after extracting, or run cargo xtask relink-kit --verify .\\v1.5.0-lgpl-relink-kit.zip . Replace LAME source Modify or replace third-party-source/mp3lame-sys-0.1.11/lame-3.100/ (or crate sources under mp3lame-encoder-0.2.5/src/ ). Build inside relink-workspace Always run Cargo from relink-workspace so .cargo/config.toml ( +crt-static ) is picked up. PowerShell Copy Push-Location .\\relink-workspace try { cargo build --release --locked cargo test --release --locked } finally { Pop-Location }"
+      "keywords": "Windows & macOS LGPL relink kit v1.5.0-lgpl-relink-kit.zip mp3lame-encoder-0.2.5 mp3lame-sys-0.1.11 LAME 3.100 WINDOWS_RELINK.md MACOS_RELINK.md SHA256SUMS.txt shasum ditto cargo xtask relink-kit --verify bundle-macos codesign relink-workspace"
     },
     {
       "title": "License, Security & Support Policy",
@@ -348,7 +354,13 @@
       "title": "動作環境と導入",
       "section": "入手方法と配布物",
       "href": "installation.html#releases",
-      "keywords": "入手方法と配布物 入手方法と配布物 現行バージョンは v1.5.0 です。バイナリ配布の開始後は、 GitHub Releases の各 v<version> タグへ次の 2 資産を公開します。 資産名 内容 NomaYeah_1.5.0_x64-setup.exe ユーザー単位（ currentUser ）の Windows NSIS インストーラー。既定で %LOCALAPPDATA%\\NomaYeah\\ へ GUI（ nomayeah.exe ）、MCP サーバー（ nomayeah-mcp.exe ）、および legal/ 7 文書を配置します。 v1.5.0-lgpl-relink-kit.zip 同じリリースタグの完全なアプリソース、LGPL クレートと LAME 3.100 ソース、ライセンス本文、Windows 再リンク手順、SHA-256 manifest をまとめた再リンクキットです。 インストーラー公開前はソースからビルド バイナリの配布開始前は、下の「ソースからのビルド」手順で nomayeah.exe と nomayeah-mcp.exe をビルドして利用できます。過去版の再リンク権を保つため、公開済み Release の自動削除は行いません。"
+      "keywords": "入手方法と配布物 NomaYeah_1.5.0_x64-setup.exe NomaYeah_<version>_macos-arm64.zip v1.5.0-lgpl-relink-kit.zip macOS Apple Silicon aarch64-apple-darwin ad-hoc 署名 公証なし ベストエフォート Intel Mac 対象外 GitHub Releases"
+    },
+    {
+      "title": "動作環境と導入",
+      "section": "macOS（Apple Silicon）導入と Gatekeeper 回避手順",
+      "href": "installation.html#macos-gatekeeper",
+      "keywords": "macOS Apple Silicon NomaYeah.app Gatekeeper このまま開く xattr -dr com.apple.quarantine /Applications/NomaYeah.app ad-hoc 署名 公証なし ベストエフォート codesign nomayeah-mcp"
     },
     {
       "title": "動作環境と導入",
@@ -546,7 +558,7 @@
       "title": "トラブルシューティング",
       "section": "起動と実行時の問題",
       "href": "troubleshooting.html#runtime",
-      "keywords": "起動と実行時の問題 起動と実行時の問題 「画面を表示できませんでした」ダイアログが出て終了する GUI は eframe の glow （OpenGL 2.0 以上）で描画します。GPU のない仮想マシン、一部のリモートデスクトップ、古いグラフィックスドライバーでは OpenGL の初期化に失敗します。 グラフィックスドライバーを更新するか、仮想マシンで 3D アクセラレーションを有効にしてから起動してください。 UI テストが missing glyph で panic する アプリはフォントを同梱せず、実行時に %WINDIR%\\Fonts の Segoe UI と Yu Gothic UI （なければ Meiryo UI ）を読み込みます。日本語の Windows フォントが入っていない環境では egui_kittest が描けない文字で停止します。日本語補助フォントを含む Windows 環境で実行してください。"
+      "keywords": "起動と実行時の問題 macOS Gatekeeper 開発元を検証できない 壊れているため開けません このまま開く xattr -dr com.apple.quarantine /Applications/NomaYeah.app ad-hoc 署名 公証なし ベストエフォート 画面を表示できませんでした OpenGL missing glyph UI テスト"
     },
     {
       "title": "トラブルシューティング",
@@ -580,9 +592,9 @@
     },
     {
       "title": "ライセンスとサポート方針",
-      "section": "LGPL 再リンクキットの手順",
+      "section": "LGPL 再リンクキットの手順（Windows / macOS）",
       "href": "project.html#relink",
-      "keywords": "LGPL 再リンクキットの手順 LGPL 再リンクキットの手順 各バイナリ GitHub Release には、同じタグから生成した v1.5.0-lgpl-relink-kit.zip を添付します。完全なアプリソース、 mp3lame-encoder-0.2.5 、 mp3lame-sys-0.1.11 、LAME 3.100 ソース、GNU LGPL/GPL 本文、Windows 再リンク手順、SHA-256 manifest が含まれます。 Windows 版の再リンクに必要な環境は Windows 10/11、Rust stable（MSRV 1.95 以上、 xtask は 1.88 以上）、Visual Studio Build Tools 2022（C++ と Windows SDK）です（通常の macOS ソースビルドは Rust 1.95 以上＋Xcode Command Line Tools でビルドできます）。 キットを検証する 展開したフォルダーで SHA256SUMS.txt を照合するか、 cargo xtask relink-kit --verify .\\v1.5.0-lgpl-relink-kit.zip でアーカイブ全体を検証します。 LAME を差し替える third-party-source/mp3lame-sys-0.1.11/lame-3.100/ （または mp3lame-encoder-0.2.5/src/ ）を差し替えます。 relink-workspace で再リンクする 必ず relink-workspace へ移動してからビルドし、 .cargo/config.toml （ +crt-static ）を読み込ませます。 PowerShell コピー Push-Location .\\relink-workspace try { cargo build --release --locked cargo test --release --locked } finally { Pop-Location }"
+      "keywords": "LGPL 再リンクキットの手順 Windows macOS v1.5.0-lgpl-relink-kit.zip mp3lame-encoder-0.2.5 mp3lame-sys-0.1.11 LAME 3.100 WINDOWS_RELINK.md MACOS_RELINK.md SHA256SUMS.txt shasum ditto cargo xtask relink-kit --verify bundle-macos codesign relink-workspace"
     },
     {
       "title": "ライセンスとサポート方針",

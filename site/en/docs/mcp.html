@@ -124,7 +124,7 @@
               <tr><th scope="row"><code>--read-only</code></th><td>Read-only mode. Removes all 12 write tools from <code>tools/list</code> and rejects direct calls with <code>read_only_mode</code>.</td></tr>
               <tr><th scope="row"><code>--plan-ttl-secs &lt;SECS&gt;</code></th><td>Lifetime of one-time <code>plan_id</code> tokens. Default <span class="nw"><code>900</code> s</span> (range <code>1</code>–<code>86400</code>).</td></tr>
               <tr><th scope="row"><code>-V</code> / <code>--version</code></th><td>Print version and exit (<code>-h</code> / <code>--help</code> prints CLI help).</td></tr>
-              <tr><th scope="row"><code>NOMAYEAH_ALLOWED_DIRS</code></th><td>List of allowed root directories (<code>;</code>-delimited on Windows). Combinable with <code>--allow-dir</code>.</td></tr>
+              <tr><th scope="row"><code>NOMAYEAH_ALLOWED_DIRS</code></th><td>List of allowed root directories (<code>;</code>-delimited on Windows, <code>:</code>-delimited on macOS/Unix). Combinable with <code>--allow-dir</code>.</td></tr>
               <tr><th scope="row"><code>NOMAYEAH_DATA_DIR</code></th><td>Override the default root directory for shared presets and the Undo journal.</td></tr>
             </tbody>
           </table>
@@ -133,7 +133,7 @@
 
       <section aria-labelledby="client">
         <h2 id="client">Client configuration</h2>
-        <p>When installed via the NSIS installer, <code>nomayeah-mcp.exe</code> resides under <code>%LOCALAPPDATA%\NomaYeah\</code> by default. For source builds, point to <code>target\release\nomayeah-mcp.exe</code>.</p>
+        <p>When installed via the Windows NSIS installer, <code>nomayeah-mcp.exe</code> resides under <code>%LOCALAPPDATA%\NomaYeah\</code> by default. On macOS (Apple Silicon) after copying <code>NomaYeah.app</code> into <code>/Applications</code>, point to <code>/Applications/NomaYeah.app/Contents/MacOS/nomayeah-mcp</code> (for source builds, <code>target\release\nomayeah-mcp.exe</code> or <code>target/release/nomayeah-mcp</code>).</p>
         <div class="code" data-lang="json">
           <div class="code-bar"><span class="code-lang">json</span><span class="copy"><button type="button" class="copy-button" command="--copy" commandfor="code-client" aria-label="Copy client JSON configuration"><span class="copy-label">Copy</span></button><span class="tip" role="status"></span></span></div>
           <pre tabindex="0" role="region" aria-label="MCP client JSON configuration"><code id="code-client">{

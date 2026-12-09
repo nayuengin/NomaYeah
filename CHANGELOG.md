@@ -5,6 +5,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- **macOS Apple Silicon (`aarch64-apple-darwin`) prebuilt binary distribution (best-effort, ad-hoc signed, not notarized)**:
+  - Added `cargo xtask bundle-macos` and `cargo xtask verify-macos-bundle` to build `[profile.dist]` Apple Silicon binaries (`nomayeah` and `nomayeah-mcp`) with path-remapping and personal-path hygiene auditing, generate `AppIcon.icns`, assemble `NomaYeah.app` (`io.github.nayuengin.nomayeah`, `LSMinimumSystemVersion` `12.0`, `Contents/Resources/legal/`), apply inside-out ad-hoc signing (`codesign --force --sign -`), and produce deterministic `NomaYeah_<version>_macos-arm64.zip` archives.
+  - Extended `.github/workflows/release.yml` with a parallel read-only `prepare-macos` (`macos-latest`, verified `arm64`) dry-run build/verification job that gates `publish` alongside the Windows `prepare` job, publishing and SHA-256-verifying all three assets (`NomaYeah_<version>_x64-setup.exe`, `NomaYeah_<version>_macos-arm64.zip`, `v<version>-lgpl-relink-kit.zip`) atomically while leaving local Windows release commands unchanged.
+  - Added a `macos-arm64` (`macos-latest`, verified `arm64`) job to `.github/workflows/ci.yml` covering clippy, app and `xtask` test suites, `NomaYeah.app` bundling/signature/MCP stdio verification, and end-to-end LGPL relink kit compilation on Apple Silicon.
+  - Extended the shared LGPL relink kit (`v<version>-lgpl-relink-kit.zip`) for macOS: preserved POSIX executable permissions (`0o100755`) on shebang scripts (`lame-3.100/configure`, etc.) so `autotools` builds work out of the box on macOS, added [`docs/MACOS_RELINK.md`](./docs/MACOS_RELINK.md), and expanded `THIRD_PARTY_NOTICES.md` to cover the union of Windows (`x86_64-pc-windows-msvc`) and macOS (`aarch64-apple-darwin`) runtime crates.
+  - Documented macOS Apple Silicon download/installation, Gatekeeper workaround steps (System Settings "Open Anyway" and `xattr -dr com.apple.quarantine`), ad-hoc / non-notarized / best-effort status, Intel Mac exclusion, and `/Applications/NomaYeah.app/Contents/MacOS/nomayeah-mcp` usage across `README.md`, `README.en.md`, `SECURITY.md`, `docs/`, and the bilingual site.
+
 ## [1.5.0] - 2026-12-09
 
 ### Added

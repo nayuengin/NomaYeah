@@ -124,7 +124,7 @@
               <tr><th scope="row"><code>--read-only</code></th><td>読み取り専用モードで起動します。書き込み系の 12 ツールを <code>tools/list</code> から外し、直接の呼び出しも拒否します。</td></tr>
               <tr><th scope="row"><code>--plan-ttl-secs &lt;SECS&gt;</code></th><td>使い捨ての <code>plan_id</code> の有効期限を設定します。既定は <span class="nw"><code>900</code> 秒</span>で、<code>1</code>〜<code>86400</code> 秒の範囲で指定できます。</td></tr>
               <tr><th scope="row"><code>-V</code> / <code>--version</code></th><td>バージョンを表示して終了します（<code>-h</code> / <code>--help</code> はヘルプ表示）。</td></tr>
-              <tr><th scope="row"><code>NOMAYEAH_ALLOWED_DIRS</code></th><td>許可ルートの一覧を環境変数で指定します（Windows は <code>;</code> 区切り）。<code>--allow-dir</code> と併用できます。</td></tr>
+              <tr><th scope="row"><code>NOMAYEAH_ALLOWED_DIRS</code></th><td>許可ルートの一覧を環境変数で指定します（Windows は <code>;</code>、macOS/Unix は <code>:</code> 区切り）。<code>--allow-dir</code> と併用できます。</td></tr>
               <tr><th scope="row"><code>NOMAYEAH_DATA_DIR</code></th><td>共有プリセットと Undo ジャーナルの既定の保存先を変更します。</td></tr>
             </tbody>
           </table>
@@ -133,7 +133,7 @@
 
       <section aria-labelledby="client">
         <h2 id="client">クライアントの設定例</h2>
-        <p>インストーラーで導入した場合、<code>nomayeah-mcp.exe</code> は既定で <code>%LOCALAPPDATA%\NomaYeah\</code> に置かれます。ソースからビルドした場合は <code>target\release\nomayeah-mcp.exe</code> です。</p>
+        <p>Windows の NSIS インストーラーで導入した場合、<code>nomayeah-mcp.exe</code> は既定で <code>%LOCALAPPDATA%\NomaYeah\</code> に置かれます。macOS（Apple Silicon）の <code>.app</code> バンドルを <code>/Applications</code> へ配置した場合は <code>/Applications/NomaYeah.app/Contents/MacOS/nomayeah-mcp</code> です（ソースビルド時は <code>target\release\nomayeah-mcp.exe</code> または <code>target/release/nomayeah-mcp</code>）。</p>
         <div class="code" data-lang="json">
           <div class="code-bar"><span class="code-lang">json</span><span class="copy"><button type="button" class="copy-button" command="--copy" commandfor="code-client" aria-label="クライアント設定の JSON をコピー"><span class="copy-label">コピー</span></button><span class="tip" role="status"></span></span></div>
           <pre tabindex="0" role="region" aria-label="クライアント設定の JSON"><code id="code-client">{

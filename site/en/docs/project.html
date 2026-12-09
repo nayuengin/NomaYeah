@@ -95,7 +95,7 @@
       <header class="doc-head">
         <nav class="crumbs" aria-label="Breadcrumb"><ol><li><a href="../">Home</a></li><li><a href="./">Project</a></li><li aria-current="page">License & Support Policy</li></ol></nav>
         <h1 id="top">License, Security &amp; Support Policy</h1>
-        <p class="doc-lead">Licensing, Windows LGPL relinking for LAME, vulnerability reporting, support policy, contributor workflow, and release history.</p>
+        <p class="doc-lead">Licensing, Windows &amp; macOS LGPL relinking for LAME, vulnerability reporting, support policy, contributor workflow, and release history.</p>
         <dl class="facts">
           <div><dt>Core license</dt><dd>MIT</dd></div>
           <div><dt>Supported</dt><dd>Latest main & latest 3 Releases</dd></div>
@@ -122,23 +122,27 @@
       </section>
 
       <section aria-labelledby="relink">
-        <h2 id="relink">Windows LGPL relink kit</h2>
-        <p>Every binary GitHub Release includes <code>v1.5.0-lgpl-relink-kit.zip</code> built from the same tag, containing full application source, <code>mp3lame-encoder-0.2.5</code>, <code>mp3lame-sys-0.1.11</code>, LAME 3.100 source, GNU LGPL/GPL license texts, Windows relinking instructions, and a SHA-256 manifest.</p>
-        <p>Windows relinking prerequisites: Windows 10/11, Rust stable (MSRV 1.95+; <code>xtask</code> 1.88+), and Visual Studio Build Tools 2022 (C++ workload + Windows SDK). Standard macOS source builds use Rust 1.95+ and Xcode Command Line Tools.</p>
+        <h2 id="relink">Windows &amp; macOS LGPL relink kit</h2>
+        <p>Every binary GitHub Release includes the shared <code>v1.5.0-lgpl-relink-kit.zip</code> built from the same tag, containing full application source, <code>mp3lame-encoder-0.2.5</code>, <code>mp3lame-sys-0.1.11</code>, LAME 3.100 source, GNU LGPL/GPL license texts, Windows &amp; macOS relinking instructions (<a href="https://github.com/nayuengin/noma-yeah/blob/main/docs/WINDOWS_RELINK.md" rel="noopener noreferrer">WINDOWS_RELINK.md</a> / <a href="https://github.com/nayuengin/noma-yeah/blob/main/docs/MACOS_RELINK.md" rel="noopener noreferrer">MACOS_RELINK.md</a>), and a SHA-256 manifest.</p>
+        <p>Prerequisites: Rust stable (MSRV 1.95+; <code>xtask</code> 1.88+), plus Visual Studio Build Tools 2022 (C++ workload + Windows SDK) on Windows 10/11, or Xcode Command Line Tools (<code>xcode-select --install</code>) on macOS 12+ (Apple Silicon).</p>
         <ol class="steps">
-          <li><strong>Verify the kit</strong><span>Check <code>SHA256SUMS.txt</code> after extracting, or run <code>cargo xtask relink-kit --verify .\v1.5.0-lgpl-relink-kit.zip</code>.</span></li>
+          <li><strong>Verify the kit</strong><span>Check <code>SHA256SUMS.txt</code> after extracting (PowerShell <code>Get-FileHash</code> on Windows; extract with <code>ditto -x -k</code> and run <code>shasum -a 256 -c SHA256SUMS.txt</code> on macOS), or run <code>cargo xtask relink-kit --verify ./v1.5.0-lgpl-relink-kit.zip</code>.</span></li>
           <li><strong>Replace LAME source</strong><span>Modify or replace <code>third-party-source/mp3lame-sys-0.1.11/lame-3.100/</code> (or crate sources under <code>mp3lame-encoder-0.2.5/src/</code>).</span></li>
-          <li><strong>Build inside <code>relink-workspace</code></strong><span>Always run Cargo from <code>relink-workspace</code> so <code>.cargo/config.toml</code> (<code>+crt-static</code>) is picked up.</span></li>
+          <li><strong>Build inside <code>relink-workspace</code></strong><span>Always run Cargo from <code>relink-workspace</code> (so <code>.cargo/config.toml</code> with <code>+crt-static</code> is picked up on Windows; on macOS, rebuild <code>NomaYeah.app</code> with <code>cargo xtask bundle-macos</code> or re-sign with <code>codesign --force --sign -</code>).</span></li>
         </ol>
         <div class="code" data-lang="shell">
-          <div class="code-bar"><span class="code-lang">PowerShell</span><span class="copy"><button type="button" class="copy-button" command="--copy" commandfor="code-relink" aria-label="Copy relink build and test commands"><span class="copy-label">Copy</span></button><span class="tip" role="status"></span></span></div>
-          <pre tabindex="0" role="region" aria-label="LGPL relink build and test commands"><code id="code-relink">Push-Location .\relink-workspace
+          <div class="code-bar"><span class="code-lang">PowerShell / Shell</span><span class="copy"><button type="button" class="copy-button" command="--copy" commandfor="code-relink" aria-label="Copy relink build and test commands"><span class="copy-label">Copy</span></button><span class="tip" role="status"></span></span></div>
+          <pre tabindex="0" role="region" aria-label="LGPL relink build and test commands"><code id="code-relink"># Windows (PowerShell)
+Push-Location .\relink-workspace
 try {
   cargo build --release --locked
   cargo test --release --locked
 } finally {
   Pop-Location
-}</code></pre>
+}
+
+# macOS (zsh / bash)
+(cd relink-workspace &amp;&amp; cargo build --release --locked &amp;&amp; cargo test --release --locked)</code></pre>
         </div>
       </section>
 
@@ -150,7 +154,7 @@ try {
         </aside>
         <dl class="spec">
           <div><dt>Supported versions</dt><dd>Latest <code>main</code> branch and the latest 3 GitHub Releases (starting from <code>1.5.0</code>).</dd></div>
-          <div><dt>Threat model</dt><dd>Local-only Windows app with zero network communication or HTTP listeners. Defends against malformed audio/artwork (4 GiB RIFF32 cap, 32 MiB / 16,384 px / <span class="nw">64 MP</span> image cap, 1 MiB regex cap), symlink / NTFS junction escapes, TOCTOU, and MCP boundary violations.</dd></div>
+          <div><dt>Threat model</dt><dd>Local-only desktop app with zero network communication or HTTP listeners. Defends against malformed audio/artwork (4 GiB RIFF32 cap, 32 MiB / 16,384 px / <span class="nw">64 MP</span> image cap, 1 MiB regex cap), symlink / NTFS junction escapes, TOCTOU, and MCP boundary violations. Prebuilt macOS binaries are ad-hoc signed, not notarized, and best-effort; Gatekeeper warnings on first launch are expected.</dd></div>
           <div><dt>Response targets</dt><dd>Best-effort with no formal SLA (non-binding target: 7 days acknowledgement, 14 days triage). Reports are reviewed directly by the owner (<code>@nayuengin</code>).</dd></div>
         </dl>
       </section>
@@ -189,7 +193,7 @@ try {
     <p class="toc-label" id="toc-label">On this page</p>
     <ol>
       <li><a href="#license">License & third-party notices</a></li>
-      <li><a href="#relink">Windows LGPL relink kit</a></li>
+      <li><a href="#relink">Windows &amp; macOS LGPL relink kit</a></li>
       <li><a href="#security">Security policy & reporting</a></li>
       <li><a href="#support">Support policy & contributing</a></li>
       <li><a href="#changelog">Changelog</a></li>

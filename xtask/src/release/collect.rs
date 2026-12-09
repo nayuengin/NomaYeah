@@ -8,10 +8,12 @@ use std::path::{Path, PathBuf};
 use serde::Deserialize;
 
 use crate::dist_build::DIST_PROFILE;
-use crate::release::contract::{expected_asset_names, parse_release_tag, TagKind};
+use crate::release::contract::{
+    expected_asset_names_with_macos, expected_macos_asset_name, parse_release_tag, TagKind,
+};
 use crate::{fs_safety, repo_root};
 
-const USAGE: &str = "usage: cargo xtask collect-assets --tag <tag> [--bundle-dir <dir>] [--output-dir <dir>] [--manifest <path>]";
+const USAGE: &str = "usage: cargo xtask collect-assets --tag <tag> [--bundle-dir <dir>] [--output-dir <dir>] [--manifest <path>] [--macos-asset <path>]";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CollectOptions {
@@ -19,6 +21,7 @@ pub struct CollectOptions {
     pub bundle_dir: PathBuf,
     pub output_dir: PathBuf,
     pub cargo_manifest: PathBuf,
+    pub macos_asset: Option<PathBuf>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -47,11 +50,12 @@ struct PackagerMetadata {
 pub fn run(args: &[&str]) -> Result<(), String> {
     let root = repo_root();
     let options = parse_args(args, &root)?;
-    let copied = collect_release_assets(
+    let copied = collect_release_assets_with_macos(
         &options.tag,
         &options.bundle_dir,
         &options.output_dir,
         &options.cargo_manifest,
+        options.macos_asset.as_deref(),
     )?;
     for path in copied {
         println!("{}", path.display());
@@ -64,6 +68,7 @@ pub fn parse_args(args: &[&str], root: &Path) -> Result<CollectOptions, String> 
     let mut bundle_dir: Option<PathBuf> = None;
     let mut output_dir: Option<PathBuf> = None;
     let mut cargo_manifest: Option<PathBuf> = None;
+    let mut macos_asset: Option<PathBuf> = None;
 
     let mut index = 0;
     while index < args.len() {
@@ -108,6 +113,16 @@ pub fn parse_args(args: &[&str], root: &Path) -> Result<CollectOptions, String> 
                 cargo_manifest = Some(PathBuf::from(value));
                 index += 2;
             }
+            "--macos-asset" => {
+                let value = args
+                    .get(index + 1)
+                    .ok_or_else(|| format!("missing value for --macos-asset\n{USAGE}"))?;
+                if value.is_empty() {
+                    return Err(format!("--macos-asset must not be empty\n{USAGE}"));
+                }
+                macos_asset = Some(PathBuf::from(value));
+                index += 2;
+            }
             "--help" | "-h" => return Err(USAGE.to_owned()),
             other => return Err(format!("unknown argument `{other}`\n{USAGE}")),
         }
@@ -124,6 +139,16 @@ pub fn parse_args(args: &[&str], root: &Path) -> Result<CollectOptions, String> 
         }
     };
 
+    let macos_asset = match macos_asset {
+        Some(path) if path.is_absolute() => Some(path),
+        Some(path) => Some(
+            std::env::current_dir()
+                .map_err(|error| format!("cannot resolve current directory: {error}"))?
+                .join(path),
+        ),
+        None => None,
+    };
+
     Ok(CollectOptions {
         tag,
         bundle_dir: resolve(
@@ -132,6 +157,7 @@ pub fn parse_args(args: &[&str], root: &Path) -> Result<CollectOptions, String> 
         )?,
         output_dir: resolve(output_dir, root.join("release-assets"))?,
         cargo_manifest: resolve(cargo_manifest, root.join("Cargo.toml"))?,
+        macos_asset,
     })
 }
 
@@ -212,11 +238,24 @@ fn regular_files(
 
 /// Validates version synchronization, expected NSIS-only bundle outputs (1 NSIS + 1 relink kit),
 /// and safely copies them into a freshly recreated `output_dir`.
+#[cfg(test)]
 pub fn collect_release_assets(
     tag: &str,
     bundle_dir: &Path,
     output_dir: &Path,
     cargo_manifest: &Path,
+) -> Result<Vec<PathBuf>, String> {
+    collect_release_assets_with_macos(tag, bundle_dir, output_dir, cargo_manifest, None)
+}
+
+/// Validates version synchronization, expected bundle outputs (1 NSIS + 1 relink kit + optional
+/// macOS arm64 `.app` ZIP), and safely copies them into a freshly recreated `output_dir`.
+pub fn collect_release_assets_with_macos(
+    tag: &str,
+    bundle_dir: &Path,
+    output_dir: &Path,
+    cargo_manifest: &Path,
+    macos_asset: Option<&Path>,
 ) -> Result<Vec<PathBuf>, String> {
     fs_safety::validate_regular_file(cargo_manifest, "Cargo manifest", true)?;
     fs_safety::validate_tree(bundle_dir, "release bundle")?;
@@ -232,12 +271,33 @@ pub fn collect_release_assets(
     let nsis = regular_files(&bundle_dir.join("nsis"), ".exe", "NSIS", 1)?;
     let kit = regular_files(&bundle_dir.join("relink-kit"), ".zip", "relink kit", 1)?;
 
-    let expected: BTreeSet<String> = expected_asset_names(&product_name, version, tag)
-        .into_iter()
-        .collect();
-    let mut sources: Vec<PathBuf> = Vec::with_capacity(nsis.len() + kit.len());
+    let expected: BTreeSet<String> =
+        expected_asset_names_with_macos(&product_name, version, tag, macos_asset.is_some())
+            .into_iter()
+            .collect();
+    let mut sources: Vec<PathBuf> =
+        Vec::with_capacity(nsis.len() + kit.len() + usize::from(macos_asset.is_some()));
     sources.extend(nsis);
     sources.extend(kit);
+    if let Some(macos_path) = macos_asset {
+        fs_safety::validate_regular_file(macos_path, "macOS arm64 bundle archive", true)?;
+        let expected_macos_name = expected_macos_asset_name(&product_name, version);
+        let actual_macos_name = macos_path
+            .file_name()
+            .and_then(|name| name.to_str())
+            .ok_or_else(|| {
+                format!(
+                    "macOS arm64 bundle archive has non-UTF-8 name: {}",
+                    macos_path.display()
+                )
+            })?;
+        if actual_macos_name != expected_macos_name {
+            return Err(format!(
+                "macOS arm64 bundle archive filename mismatch: expected `{expected_macos_name}`, got `{actual_macos_name}`"
+            ));
+        }
+        sources.push(macos_path.to_path_buf());
+    }
 
     let mut actual: BTreeSet<String> = BTreeSet::new();
     for path in &sources {
@@ -496,8 +556,52 @@ product-name = "NomaYeah"
         assert_eq!(parsed.bundle_dir, root.join("target/dist/bundle"));
         assert_eq!(parsed.output_dir, root.join("release-assets"));
         assert_eq!(parsed.cargo_manifest, root.join("Cargo.toml"));
+        assert_eq!(parsed.macos_asset, None);
 
         assert!(parse_args(&[], root).is_err());
         assert!(parse_args(&["--", "--tag", "v1.5.0"], root).is_err());
+    }
+
+    #[test]
+    fn collects_optional_macos_arm64_asset_and_rejects_wrong_name() {
+        let fx = Fixture::new();
+        let macos_dir = fx.root.join("macos-stage");
+        fs::create_dir(&macos_dir).unwrap();
+        let macos_zip = macos_dir.join("NomaYeah_1.2.3_macos-arm64.zip");
+        fs::write(&macos_zip, b"PK\x03\x04macos").unwrap();
+
+        let copied = collect_release_assets_with_macos(
+            "v1.2.3",
+            &fx.bundle,
+            &fx.output,
+            &fx.cargo,
+            Some(&macos_zip),
+        )
+        .unwrap();
+        let mut names: Vec<String> = copied
+            .iter()
+            .map(|p| p.file_name().unwrap().to_string_lossy().into_owned())
+            .collect();
+        names.sort();
+        assert_eq!(
+            names,
+            vec![
+                "NomaYeah_1.2.3_macos-arm64.zip",
+                "NomaYeah_1.2.3_x64-setup.exe",
+                "v1.2.3-lgpl-relink-kit.zip",
+            ]
+        );
+
+        let wrong_name = macos_dir.join("NomaYeah_1.2.2_macos-arm64.zip");
+        fs::write(&wrong_name, b"PK\x03\x04stale").unwrap();
+        let err = collect_release_assets_with_macos(
+            "v1.2.3",
+            &fx.bundle,
+            &fx.output,
+            &fx.cargo,
+            Some(&wrong_name),
+        )
+        .unwrap_err();
+        assert!(err.contains("filename mismatch"), "{err}");
     }
 }

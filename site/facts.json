@@ -5,6 +5,7 @@
   "version": "1.5.0",
   "release_repository": "nayuengin/noma-yeah",
   "installer_asset_pattern": "NomaYeah_<version>_x64-setup.exe",
+  "macos_asset_pattern": "NomaYeah_<version>_macos-arm64.zip",
   "relink_kit_asset_pattern": "v<version>-lgpl-relink-kit.zip",
   "msrv": {
     "app": "1.95",

@@ -21,14 +21,14 @@ use crate::bundle::{self, PackagerContract};
 use crate::dist_build::DIST_PROFILE;
 use crate::installer_smoke::{self, SmokeOptions};
 use crate::release::contract::{
-    is_valid_version, parse_release_tag, validate_repo_slug, TagKind, APPROVED_RELEASE_REPOSITORY,
-    EXPECTED_ASSET_COUNT, TAG_PREFIX,
+    expected_macos_asset_name, is_valid_version, parse_release_tag, validate_repo_slug, TagKind,
+    APPROVED_RELEASE_REPOSITORY, EXPECTED_ASSET_COUNT, TAG_PREFIX,
 };
 use crate::release::sync::GhReleaseAssetApi;
 use crate::{fs_safety, gh_command, lock, repo_root, tool_command, verify};
 
 const USAGE: &str = "usage: cargo xtask release [--tag <tag>] [--repo <owner/repo>] \
-[--validate-only] [--no-upload]";
+[--macos-asset <path>] [--validate-only] [--no-upload]";
 
 /// Required repository visibility policy for public OSS releases on the approved repository.
 const REQUIRED_REPO_VISIBILITY: &str = "PUBLIC";
@@ -53,6 +53,7 @@ const PNG_MAGIC: [u8; 8] = [0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A];
 pub struct ReleaseOptions {
     pub tag: Option<String>,
     pub repo: Option<String>,
+    pub macos_asset: Option<PathBuf>,
     pub validate_only: bool,
     pub no_upload: bool,
 }
@@ -116,6 +117,12 @@ pub trait ReleaseHost {
     fn acquire_release_lock(&mut self, repo: &str, tag: &str) -> Result<Box<dyn Any>, String>;
     fn run_verify(&mut self) -> Result<(), String>;
     fn validate_windows_icons(&self, repo_root: &Path) -> Result<(), String>;
+    fn validate_macos_asset(
+        &self,
+        macos_asset: &Path,
+        product_name: &str,
+        version: &str,
+    ) -> Result<(), String>;
     fn remove_release_output(
         &mut self,
         repo_root: &Path,
@@ -138,14 +145,20 @@ pub trait ReleaseHost {
         bundle_dir: &Path,
         output_dir: &Path,
         cargo_manifest: &Path,
+        macos_asset: Option<&Path>,
     ) -> Result<Vec<PathBuf>, String>;
-    fn validate_collected_assets(&self, output_dir: &Path) -> Result<Vec<PathBuf>, String>;
+    fn validate_collected_assets(
+        &self,
+        output_dir: &Path,
+        expected_count: usize,
+    ) -> Result<Vec<PathBuf>, String>;
     fn sync_prepare(
         &mut self,
         repo: &str,
         tag: &str,
         release_id: u64,
         asset_dir: &Path,
+        expected_count: usize,
     ) -> Result<(), String>;
     fn sync_verify(
         &mut self,
@@ -153,6 +166,7 @@ pub trait ReleaseHost {
         tag: &str,
         release_id: u64,
         asset_dir: &Path,
+        expected_count: usize,
     ) -> Result<(), String>;
     fn sleep(&mut self, duration: Duration);
 }
@@ -214,6 +228,15 @@ impl ReleaseHost for SystemReleaseHost {
         assert_windows_icons(repo_root)
     }
 
+    fn validate_macos_asset(
+        &self,
+        macos_asset: &Path,
+        product_name: &str,
+        version: &str,
+    ) -> Result<(), String> {
+        validate_macos_release_asset(macos_asset, product_name, version)
+    }
+
     fn remove_release_output(
         &mut self,
         repo_root: &Path,
@@ -265,12 +288,23 @@ impl ReleaseHost for SystemReleaseHost {
         bundle_dir: &Path,
         output_dir: &Path,
         cargo_manifest: &Path,
+        macos_asset: Option<&Path>,
     ) -> Result<Vec<PathBuf>, String> {
-        collect::collect_release_assets(tag, bundle_dir, output_dir, cargo_manifest)
+        collect::collect_release_assets_with_macos(
+            tag,
+            bundle_dir,
+            output_dir,
+            cargo_manifest,
+            macos_asset,
+        )
     }
 
-    fn validate_collected_assets(&self, output_dir: &Path) -> Result<Vec<PathBuf>, String> {
-        validate_collected_release_assets(output_dir)
+    fn validate_collected_assets(
+        &self,
+        output_dir: &Path,
+        expected_count: usize,
+    ) -> Result<Vec<PathBuf>, String> {
+        validate_collected_release_assets_with_count(output_dir, expected_count)
     }
 
     fn sync_prepare(
@@ -279,11 +313,19 @@ impl ReleaseHost for SystemReleaseHost {
         tag: &str,
         release_id: u64,
         asset_dir: &Path,
+        expected_count: usize,
     ) -> Result<(), String> {
         let release_id_i64 = i64::try_from(release_id)
             .map_err(|_| format!("GitHub release id exceeds i64 range: {release_id}"))?;
         let mut api = GhReleaseAssetApi::new();
-        sync::prepare_release_assets(repo, tag, asset_dir, &mut api, Some(release_id_i64))
+        sync::prepare_release_assets_with_count(
+            repo,
+            tag,
+            asset_dir,
+            &mut api,
+            Some(release_id_i64),
+            expected_count,
+        )
     }
 
     fn sync_verify(
@@ -292,11 +334,19 @@ impl ReleaseHost for SystemReleaseHost {
         tag: &str,
         release_id: u64,
         asset_dir: &Path,
+        expected_count: usize,
     ) -> Result<(), String> {
         let release_id_i64 = i64::try_from(release_id)
             .map_err(|_| format!("GitHub release id exceeds i64 range: {release_id}"))?;
         let mut api = GhReleaseAssetApi::new();
-        sync::verify_release_assets(repo, tag, asset_dir, &mut api, Some(release_id_i64))
+        sync::verify_release_assets_with_count(
+            repo,
+            tag,
+            asset_dir,
+            &mut api,
+            Some(release_id_i64),
+            expected_count,
+        )
     }
 
     fn sleep(&mut self, duration: Duration) {
@@ -334,6 +384,24 @@ pub fn parse_args(args: &[&str]) -> Result<ReleaseOptions, String> {
                     return Err(format!("--repo must not be empty\n{USAGE}"));
                 }
                 options.repo = Some((*value).to_owned());
+                index += 2;
+            }
+            "--macos-asset" => {
+                let value = args
+                    .get(index + 1)
+                    .ok_or_else(|| format!("missing value for --macos-asset\n{USAGE}"))?;
+                if value.trim().is_empty() {
+                    return Err(format!("--macos-asset must not be empty\n{USAGE}"));
+                }
+                let path = PathBuf::from(value);
+                let resolved = if path.is_absolute() {
+                    path
+                } else {
+                    std::env::current_dir()
+                        .map_err(|error| format!("cannot resolve current directory: {error}"))?
+                        .join(path)
+                };
+                options.macos_asset = Some(resolved);
                 index += 2;
             }
             "--validate-only" => {
@@ -427,6 +495,10 @@ pub fn run_release<H: ReleaseHost>(
 
     let _release_lock = host.acquire_release_lock(&repo, &tag)?;
 
+    if let Some(macos_asset) = options.macos_asset.as_deref() {
+        host.validate_macos_asset(macos_asset, &project.packager.product_name, &version)?;
+    }
+
     println!("Preflight OK: repo={repo} tag={tag} commit={head_commit} version={version}");
     if options.validate_only {
         println!("Validation completed; no build or publication was performed.");
@@ -463,8 +535,19 @@ pub fn run_release<H: ReleaseHost>(
 
     let release_assets_dir = repo_root.join("release-assets");
     let cargo_manifest = repo_root.join("Cargo.toml");
-    host.collect_release_assets(&tag, &bundle_dir, &release_assets_dir, &cargo_manifest)?;
-    let assets = host.validate_collected_assets(&release_assets_dir)?;
+    let expected_asset_count = if options.macos_asset.is_some() {
+        EXPECTED_ASSET_COUNT + 1
+    } else {
+        EXPECTED_ASSET_COUNT
+    };
+    host.collect_release_assets(
+        &tag,
+        &bundle_dir,
+        &release_assets_dir,
+        &cargo_manifest,
+        options.macos_asset.as_deref(),
+    )?;
+    let assets = host.validate_collected_assets(&release_assets_dir, expected_asset_count)?;
 
     if options.no_upload {
         println!(
@@ -474,7 +557,7 @@ pub fn run_release<H: ReleaseHost>(
         return Ok(());
     }
 
-    publish_github_release_assets(
+    publish_github_release_assets_with_count(
         host,
         repo_root,
         &repo,
@@ -483,6 +566,7 @@ pub fn run_release<H: ReleaseHost>(
         &project.packager.product_name,
         &release_assets_dir,
         &assets,
+        expected_asset_count,
     )?;
 
     println!("Release completed: https://github.com/{repo}/releases/tag/{tag}");
@@ -748,6 +832,7 @@ fn wait_github_release_for_tag<H: ReleaseHost>(
 /// last. Previously published releases are never deleted so recipients of older versions can
 /// always obtain the matching LGPL relink kit.
 #[allow(clippy::too_many_arguments)]
+#[cfg(test)]
 pub fn publish_github_release_assets<H: ReleaseHost>(
     host: &mut H,
     repo_root: &Path,
@@ -757,6 +842,31 @@ pub fn publish_github_release_assets<H: ReleaseHost>(
     product_name: &str,
     asset_dir: &Path,
     assets: &[PathBuf],
+) -> Result<(), String> {
+    publish_github_release_assets_with_count(
+        host,
+        repo_root,
+        repo,
+        tag,
+        version,
+        product_name,
+        asset_dir,
+        assets,
+        EXPECTED_ASSET_COUNT,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn publish_github_release_assets_with_count<H: ReleaseHost>(
+    host: &mut H,
+    repo_root: &Path,
+    repo: &str,
+    tag: &str,
+    version: &str,
+    product_name: &str,
+    asset_dir: &Path,
+    assets: &[PathBuf],
+    expected_asset_count: usize,
 ) -> Result<(), String> {
     let mut release = get_github_release_for_tag(host, repo_root, repo, tag)?;
     if release.as_ref().is_some_and(|existing| !existing.draft) {
@@ -790,7 +900,7 @@ pub fn publish_github_release_assets<H: ReleaseHost>(
     }
 
     let release_id = release.expect("checked above").id;
-    host.sync_prepare(repo, tag, release_id, asset_dir)?;
+    host.sync_prepare(repo, tag, release_id, asset_dir, expected_asset_count)?;
 
     let mut asset_strings: Vec<String> = Vec::with_capacity(assets.len());
     for asset in assets {
@@ -807,7 +917,7 @@ pub fn publish_github_release_assets<H: ReleaseHost>(
     upload_args.extend(["--clobber", "--repo", repo]);
     host.gh_checked(repo_root, &upload_args)?;
 
-    host.sync_verify(repo, tag, release_id, asset_dir)?;
+    host.sync_verify(repo, tag, release_id, asset_dir, expected_asset_count)?;
 
     host.gh_checked(
         repo_root,
@@ -1018,7 +1128,35 @@ fn find_single_file_with_suffix(
     Ok(file)
 }
 
-fn validate_collected_release_assets(output_dir: &Path) -> Result<Vec<PathBuf>, String> {
+/// Validates an optional prebuilt macOS arm64 bundle archive passed via `--macos-asset`.
+pub fn validate_macos_release_asset(
+    macos_asset: &Path,
+    product_name: &str,
+    version: &str,
+) -> Result<(), String> {
+    fs_safety::validate_regular_file(macos_asset, "macOS arm64 bundle archive", true)?;
+    let expected_name = expected_macos_asset_name(product_name, version);
+    let actual_name = macos_asset
+        .file_name()
+        .and_then(|name| name.to_str())
+        .ok_or_else(|| {
+            format!(
+                "macOS arm64 bundle archive has non-UTF-8 name: {}",
+                macos_asset.display()
+            )
+        })?;
+    if actual_name != expected_name {
+        return Err(format!(
+            "macOS arm64 bundle archive filename mismatch: expected `{expected_name}`, got `{actual_name}`"
+        ));
+    }
+    Ok(())
+}
+
+fn validate_collected_release_assets_with_count(
+    output_dir: &Path,
+    expected_count: usize,
+) -> Result<Vec<PathBuf>, String> {
     fs_safety::validate_tree(output_dir, "release-assets")?;
     let mut entries: Vec<(String, PathBuf)> = Vec::new();
     let dir_entries = fs::read_dir(output_dir).map_err(|error| {
@@ -1044,9 +1182,9 @@ fn validate_collected_release_assets(output_dir: &Path) -> Result<Vec<PathBuf>, 
     }
     entries.sort_by(|left, right| left.0.cmp(&right.0));
 
-    if entries.len() != EXPECTED_ASSET_COUNT {
+    if entries.len() != expected_count {
         return Err(format!(
-            "release-assets must contain exactly {EXPECTED_ASSET_COUNT} non-empty files, found {}",
+            "release-assets must contain exactly {expected_count} non-empty files, found {}",
             entries.len()
         ));
     }
@@ -1290,6 +1428,7 @@ mod tests {
         let root = repo_root();
         let notices = read_repo_file(&root, "THIRD_PARTY_NOTICES.md");
         let relink = read_repo_file(&root, "docs/WINDOWS_RELINK.md");
+        let macos_relink = read_repo_file(&root, "docs/MACOS_RELINK.md");
 
         for needle in [
             "LAME 3.100",
@@ -1333,6 +1472,25 @@ mod tests {
             assert!(
                 !relink.contains(forbidden),
                 "docs/WINDOWS_RELINK.md must not reference retired tooling `{forbidden}`"
+            );
+            assert!(
+                !macos_relink.contains(forbidden),
+                "docs/MACOS_RELINK.md must not reference retired tooling `{forbidden}`"
+            );
+        }
+
+        for needle in [
+            "mp3lame-sys-0.1.11",
+            "relink-workspace",
+            "cargo build --release --locked",
+            "SHA256SUMS.txt",
+            "shasum -a 256",
+            "cargo xtask relink-kit --verify",
+            "codesign --force --sign -",
+        ] {
+            assert!(
+                macos_relink.contains(needle),
+                "docs/MACOS_RELINK.md must contain {needle:?}"
             );
         }
 
@@ -1997,6 +2155,13 @@ mod tests {
             "ci.yml must cover every single gate in `verify::GATES` without omission"
         );
         assert!(
+            ci.contains("macos-arm64:")
+                && ci.contains("runs-on: macos-latest")
+                && ci.contains("cargo xtask bundle-macos")
+                && ci.contains("cargo xtask verify-macos-bundle"),
+            "ci.yml must run a macOS Apple Silicon build, test, and bundle verification job"
+        );
+        assert!(
             !ci.contains("xtask -> xtask/target") && !release.contains("xtask -> xtask/target"),
             "rust-cache workspaces must map `xtask -> target` (relative to workspace dir), not `xtask -> xtask/target`"
         );
@@ -2081,6 +2246,9 @@ mod tests {
         let prepare_pos = release
             .find("\n  prepare:\n")
             .expect("release.yml must define read-only prepare job");
+        let prepare_macos_pos = release
+            .find("\n  prepare-macos:\n")
+            .expect("release.yml must define read-only prepare-macos job");
         let publish_pos = release
             .find("\n  publish:\n")
             .expect("release.yml must define publish job");
@@ -2088,20 +2256,29 @@ mod tests {
             .find("contents: write")
             .expect("release.yml must grant contents: write to publish job");
         assert!(
-            prepare_pos < publish_pos && write_pos > publish_pos,
-            "contents: write must appear strictly inside the publish job, never in prepare"
+            prepare_pos < prepare_macos_pos
+                && prepare_macos_pos < publish_pos
+                && write_pos > publish_pos,
+            "contents: write must appear strictly inside the publish job, never in prepare or prepare-macos"
         );
-        let prepare_section = &release[prepare_pos..publish_pos];
+        let prepare_section = &release[prepare_pos..prepare_macos_pos];
+        let prepare_macos_section = &release[prepare_macos_pos..publish_pos];
         let publish_section = &release[publish_pos..];
         assert!(
             prepare_section.contains("cargo xtask release --tag \"$env:RELEASE_TAG\" --no-upload"),
             "release.yml prepare job must unconditionally run read-only `--no-upload` dry-run safety valve before publish"
         );
         assert!(
-            publish_section.contains("needs: prepare")
+            prepare_macos_section.contains("runs-on: macos-latest")
+                && prepare_macos_section.contains("cargo xtask bundle-macos")
+                && prepare_macos_section.contains("cargo xtask verify-macos-bundle"),
+            "release.yml prepare-macos job must build and verify the macOS arm64 bundle before publish"
+        );
+        assert!(
+            publish_section.contains("needs: [prepare, prepare-macos]")
                 && publish_section.contains("environment: release")
-                && publish_section.contains("cargo xtask release --tag \"$env:RELEASE_TAG\""),
-            "release.yml publish job must depend on prepare, target `environment: release`, and invoke `cargo xtask release`"
+                && publish_section.contains("cargo xtask release --tag \"$env:RELEASE_TAG\" --macos-asset \"$macosPath\""),
+            "release.yml publish job must depend on prepare and prepare-macos, target `environment: release`, and invoke `cargo xtask release --macos-asset`"
         );
         assert!(
             !release.contains("linker: rust-lld"),
@@ -2349,6 +2526,25 @@ mod tests {
             }
         }
 
+        fn validate_macos_asset(
+            &self,
+            macos_asset: &Path,
+            product_name: &str,
+            version: &str,
+        ) -> Result<(), String> {
+            let expected_name = expected_macos_asset_name(product_name, version);
+            let actual_name = macos_asset
+                .file_name()
+                .and_then(|name| name.to_str())
+                .unwrap_or("");
+            if actual_name != expected_name {
+                return Err(format!(
+                    "macOS arm64 bundle archive filename mismatch: expected `{expected_name}`, got `{actual_name}`"
+                ));
+            }
+            Ok(())
+        }
+
         fn remove_release_output(
             &mut self,
             _repo_root: &Path,
@@ -2411,19 +2607,31 @@ mod tests {
             _bundle_dir: &Path,
             output_dir: &Path,
             _cargo_manifest: &Path,
+            macos_asset: Option<&Path>,
         ) -> Result<Vec<PathBuf>, String> {
             self.events.push(format!("collect:{tag}"));
-            Ok(vec![
+            let mut assets = vec![
                 output_dir.join(format!(
                     "{}_{}_x64-setup.exe",
                     self.project.packager.product_name, self.project.packager.version
                 )),
                 output_dir.join(format!("{tag}-lgpl-relink-kit.zip")),
-            ])
+            ];
+            if macos_asset.is_some() {
+                assets.push(output_dir.join(expected_macos_asset_name(
+                    &self.project.packager.product_name,
+                    &self.project.packager.version,
+                )));
+            }
+            Ok(assets)
         }
 
-        fn validate_collected_assets(&self, output_dir: &Path) -> Result<Vec<PathBuf>, String> {
-            Ok(vec![
+        fn validate_collected_assets(
+            &self,
+            output_dir: &Path,
+            expected_count: usize,
+        ) -> Result<Vec<PathBuf>, String> {
+            let mut assets = vec![
                 output_dir.join(format!(
                     "{}_{}_x64-setup.exe",
                     self.project.packager.product_name, self.project.packager.version
@@ -2432,7 +2640,14 @@ mod tests {
                     "{TAG_PREFIX}{}-lgpl-relink-kit.zip",
                     self.project.packager.version
                 )),
-            ])
+            ];
+            if expected_count == EXPECTED_ASSET_COUNT + 1 {
+                assets.push(output_dir.join(expected_macos_asset_name(
+                    &self.project.packager.product_name,
+                    &self.project.packager.version,
+                )));
+            }
+            Ok(assets)
         }
 
         fn sync_prepare(
@@ -2441,8 +2656,13 @@ mod tests {
             tag: &str,
             release_id: u64,
             _asset_dir: &Path,
+            expected_count: usize,
         ) -> Result<(), String> {
-            let entry = format!("sync prepare --repo {repo} --tag {tag} --release-id {release_id}");
+            let entry = if expected_count == EXPECTED_ASSET_COUNT {
+                format!("sync prepare --repo {repo} --tag {tag} --release-id {release_id}")
+            } else {
+                format!("sync prepare --repo {repo} --tag {tag} --release-id {release_id} --expected-count {expected_count}")
+            };
             self.checked_calls.push(entry.clone());
             self.events.push(entry);
             Ok(())
@@ -2454,8 +2674,13 @@ mod tests {
             tag: &str,
             release_id: u64,
             _asset_dir: &Path,
+            expected_count: usize,
         ) -> Result<(), String> {
-            let entry = format!("sync verify --repo {repo} --tag {tag} --release-id {release_id}");
+            let entry = if expected_count == EXPECTED_ASSET_COUNT {
+                format!("sync verify --repo {repo} --tag {tag} --release-id {release_id}")
+            } else {
+                format!("sync verify --repo {repo} --tag {tag} --release-id {release_id} --expected-count {expected_count}")
+            };
             self.checked_calls.push(entry.clone());
             self.events.push(entry);
             Ok(())
@@ -3284,5 +3509,63 @@ version = "1.3.9"
         let found = find_command_in_path("fake-tool", Some(joined.as_os_str()), None);
         assert!(found.is_some(), "expected fake-tool to be found in PATH");
         assert!(find_command_in_path("missing-tool", Some(joined.as_os_str()), None).is_none());
+    }
+
+    #[test]
+    fn run_release_with_optional_macos_asset_publishes_all_three_assets_and_rejects_wrong_name() {
+        let temp = TempDir::new().unwrap();
+        let repo = temp.path();
+
+        // Wrong macOS asset filename fails in preflight before verify/build.
+        let mut bad_host = FakeReleaseHost::new(repo);
+        let bad_opts = ReleaseOptions {
+            tag: Some("v1.2.3".to_owned()),
+            macos_asset: Some(repo.join("NomaYeah_1.2.2_macos-arm64.zip")),
+            ..ReleaseOptions::default()
+        };
+        let err = run_release(&mut bad_host, repo, &bad_opts).unwrap_err();
+        assert!(err.contains("filename mismatch"), "{err}");
+        assert!(
+            !bad_host
+                .events
+                .iter()
+                .any(|e| e == "verify" || e == "bundle"),
+            "mismatched macOS asset must fail before verify/build: {:?}",
+            bad_host.events
+        );
+
+        // Matching macOS asset uploads all 3 assets and verifies `--expected-count 3`.
+        let mut host = FakeReleaseHost::new(repo);
+        host.gh_releases_responses = VecDeque::from([
+            Ok("[[]]".to_owned()),
+            Ok("[[]]".to_owned()),
+            Ok(json!([[{"id": 99, "draft": true, "tag_name": "v1.2.3"}]]).to_string()),
+        ]);
+        let opts = ReleaseOptions {
+            tag: Some("v1.2.3".to_owned()),
+            macos_asset: Some(repo.join("NomaYeah_1.2.3_macos-arm64.zip")),
+            ..ReleaseOptions::default()
+        };
+        run_release(&mut host, repo, &opts).unwrap();
+
+        assert!(host
+            .events
+            .iter()
+            .any(|e| e.contains("sync prepare") && e.contains("--expected-count 3")));
+        assert!(host
+            .events
+            .iter()
+            .any(|e| e.contains("sync verify") && e.contains("--expected-count 3")));
+        let upload = host
+            .events
+            .iter()
+            .find(|e| e.starts_with("gh release upload v1.2.3 "))
+            .expect("expected gh release upload");
+        assert!(upload.contains("NomaYeah_1.2.3_x64-setup.exe"), "{upload}");
+        assert!(
+            upload.contains("NomaYeah_1.2.3_macos-arm64.zip"),
+            "{upload}"
+        );
+        assert!(upload.contains("v1.2.3-lgpl-relink-kit.zip"), "{upload}");
     }
 }

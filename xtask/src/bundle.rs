@@ -427,7 +427,7 @@ fn ensure_clean_directory_path(dir: &Path, context: &str) -> Result<(), String> 
                 ancestor.display()
             )
         })?;
-        if fs_safety::is_link_like(&metadata) {
+        if fs_safety::is_untrusted_link_like(ancestor, &metadata) {
             return Err(format!(
                 "{context} path contains a symlink or reparse point: {}",
                 ancestor.display()

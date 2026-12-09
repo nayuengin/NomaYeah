@@ -147,7 +147,7 @@ uninstall し、cleanup にも失敗した場合は元の失敗と cleanup 失�
 
 ### `cargo xtask verify` が `docs-sync` または `third-party-notices` で失敗する
 
-**原因**: コード・`Cargo.toml`・`Cargo.lock` の変更に対し、対応する利用者向け文書（`README.md` / `README.en.md` / `CHANGELOG.md` / `docs/MCP_REFERENCE.md` / `docs/WAV_PRESERVATION.md` / `docs/WINDOWS_RELINK.md` / `CONTRIBUTING.md` / `AGENTS.md` / `THIRD_PARTY_NOTICES.md` / 存在時は `site/`）または GitHub ラベル設定が未同期。
+**原因**: コード・`Cargo.toml`・`Cargo.lock` の変更に対し、対応する利用者向け文書（`README.md` / `README.en.md` / `CHANGELOG.md` / `docs/MCP_REFERENCE.md` / `docs/WAV_PRESERVATION.md` / `docs/WINDOWS_RELINK.md` / `docs/MACOS_RELINK.md` / `CONTRIBUTING.md` / `AGENTS.md` / `THIRD_PARTY_NOTICES.md` / 存在時は `site/`）または GitHub ラベル設定が未同期。
 
 **対処**:
 
@@ -166,12 +166,12 @@ cargo xtask verify          # 全 11 ゲートを再実行
 
 1. **依存関係のバージョンアップで breaking change** — 更新内容を
    手動で確認し、必要ならコードを追随
-2. **`third-party-notices` ゲートの不一致** — 静的リンクされる Windows 実行時クレートが更新された場合、
+2. **`third-party-notices` ゲートの不一致** — 静的リンクされる Windows / macOS 実行時クレートが更新された場合、
    `THIRD_PARTY_NOTICES.md` の再生成が必要
 3. **`cargo fmt` の新ルール** — Rust 依存を更新した時に fmt 出力が
    変わることがある。`cargo fmt`（`xtask/` 側なら `cargo fmt --manifest-path xtask/Cargo.toml`）を実行して差分を取り込む
 4. **egui の更新** — eframe / egui / egui_kittest は `=` で固定している。Renovate の `egui / eframe stack` グループ PR で 3 つ同時に上げ、UI テストと実ウィンドウの見た目を確かめる
-5. **LGPL クレート・xtask MSRV 制約** — `mp3lame-encoder` / `mp3lame-sys`（LGPL 再リンクキット・`docs/WINDOWS_RELINK.md` 連動）および `xtask/Cargo.toml` の `zip`（MSRV 1.88 維持のため `<9.8` 固定）は自動マージ対象外
+5. **LGPL クレート・xtask MSRV 制約** — `mp3lame-encoder` / `mp3lame-sys`（LGPL 再リンクキット・`docs/WINDOWS_RELINK.md`・`docs/MACOS_RELINK.md` 連動）および `xtask/Cargo.toml` の `zip`（MSRV 1.88 維持のため `<9.8` 固定）は自動マージ対象外
 
 Renovate PR はローカルに checkout して `cargo xtask notices`（実行時依存変更時）と `cargo xtask verify` を走らせ、必要なら移行修正や `THIRD_PARTY_NOTICES.md` 更新を同じ PR へ追加してからマージする。
 
@@ -228,6 +228,24 @@ cargo xtask verify
 ---
 
 ## 実行時 / UI
+
+### macOS で「開発元を検証できないため開けません」または「壊れているため開けません」と表示される
+
+**原因**: 配布している macOS（Apple Silicon / `aarch64-apple-darwin`）用バイナリ（`NomaYeah.app`）は **ad-hoc 署名・公証（Notarization）なし・ベストエフォート提供** のため、ブラウザ経由でダウンロードすると macOS の Gatekeeper（quarantine 拡張属性）によって初回起動がブロックされます。なお Intel Mac（`x86_64-apple-darwin`）は配布対象外です。
+
+**対処**: 次のいずれかを行ってください（`/Applications/NomaYeah.app` へコピーした前提）。
+
+1. **システム設定から許可する（GUI）**:
+   1. 一度 `NomaYeah.app` を開いて警告ダイアログを閉じる
+   2. **システム設定 → プライバシーとセキュリティ** の下部にある「`NomaYeah.app` はブロックされました」横の **「このまま開く」** をクリックして認証する
+2. **ターミナルで quarantine 属性を除去する（CLI）**:
+   ```bash
+   xattr -dr com.apple.quarantine /Applications/NomaYeah.app
+   ```
+
+実行前に `codesign --verify --deep --strict --verbose=2 /Applications/NomaYeah.app` で ad-hoc 署名の整合性を確認することもできます。
+
+---
 
 ### 起動すると「画面を表示できませんでした」のダイアログが出て終了する
 

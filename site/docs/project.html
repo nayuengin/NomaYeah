@@ -95,7 +95,7 @@
       <header class="doc-head">
         <nav class="crumbs" aria-label="パンくずリスト"><ol><li><a href="../">ホーム</a></li><li><a href="./">プロジェクト</a></li><li aria-current="page">ライセンスとサポート方針</li></ol></nav>
         <h1 id="top">ライセンスとサポート方針</h1>
-        <p class="doc-lead">NomaYeah のライセンス体系、LAME（LGPL）の Windows 再リンク手順、脆弱性報告窓口と脅威モデル、サポート方針、変更履歴をまとめています。</p>
+        <p class="doc-lead">NomaYeah のライセンス体系、LAME（LGPL）の Windows / macOS 再リンク手順、脆弱性報告窓口と脅威モデル、サポート方針、変更履歴をまとめています。</p>
         <dl class="facts">
           <div><dt>本体ライセンス</dt><dd>MIT</dd></div>
           <div><dt>サポート対象</dt><dd>最新 main と直近 3 Release</dd></div>
@@ -122,23 +122,27 @@
       </section>
 
       <section aria-labelledby="relink">
-        <h2 id="relink">LGPL 再リンクキットの手順</h2>
-        <p>各バイナリ GitHub Release には、同じタグから生成した <code>v1.5.0-lgpl-relink-kit.zip</code> を添付します。完全なアプリソース、<code>mp3lame-encoder-0.2.5</code>、<code>mp3lame-sys-0.1.11</code>、LAME 3.100 ソース、GNU LGPL/GPL 本文、Windows 再リンク手順、SHA-256 manifest が含まれます。</p>
-        <p>Windows 版の再リンクに必要な環境は Windows 10/11、Rust stable（MSRV 1.95 以上、<code>xtask</code> は 1.88 以上）、Visual Studio Build Tools 2022（C++ と Windows SDK）です（通常の macOS ソースビルドは Rust 1.95 以上＋Xcode Command Line Tools でビルドできます）。</p>
+        <h2 id="relink">LGPL 再リンクキットの手順（Windows / macOS）</h2>
+        <p>各バイナリ GitHub Release には、同じタグから生成した Windows / macOS 共通の <code>v1.5.0-lgpl-relink-kit.zip</code> を添付します。完全なアプリソース、<code>mp3lame-encoder-0.2.5</code>、<code>mp3lame-sys-0.1.11</code>、LAME 3.100 ソース、GNU LGPL/GPL 本文、Windows / macOS 再リンク手順（<a href="https://github.com/nayuengin/noma-yeah/blob/main/docs/WINDOWS_RELINK.md" rel="noopener noreferrer">WINDOWS_RELINK.md</a> / <a href="https://github.com/nayuengin/noma-yeah/blob/main/docs/MACOS_RELINK.md" rel="noopener noreferrer">MACOS_RELINK.md</a>）、SHA-256 manifest が含まれます。</p>
+        <p>必要環境は、Rust stable（MSRV 1.95 以上、<code>xtask</code> は 1.88 以上）に加え、Windows は Windows 10/11＋Visual Studio Build Tools 2022（C++ と Windows SDK）、macOS は macOS 12 以降（Apple Silicon）＋Xcode Command Line Tools（<code>xcode-select --install</code>）です。</p>
         <ol class="steps">
-          <li><strong>キットを検証する</strong><span>展開したフォルダーで <code>SHA256SUMS.txt</code> を照合するか、<code>cargo xtask relink-kit --verify .\v1.5.0-lgpl-relink-kit.zip</code> でアーカイブ全体を検証します。</span></li>
+          <li><strong>キットを検証する</strong><span>展開したフォルダーで <code>SHA256SUMS.txt</code> を照合（Windows は PowerShell <code>Get-FileHash</code>、macOS は <code>ditto -x -k</code> で展開後 <code>shasum -a 256 -c SHA256SUMS.txt</code>）するか、<code>cargo xtask relink-kit --verify ./v1.5.0-lgpl-relink-kit.zip</code> でアーカイブ全体を検証します。</span></li>
           <li><strong>LAME を差し替える</strong><span><code>third-party-source/mp3lame-sys-0.1.11/lame-3.100/</code>（または <code>mp3lame-encoder-0.2.5/src/</code>）を差し替えます。</span></li>
-          <li><strong><code>relink-workspace</code> で再リンクする</strong><span>必ず <code>relink-workspace</code> へ移動してからビルドし、<code>.cargo/config.toml</code>（<code>+crt-static</code>）を読み込ませます。</span></li>
+          <li><strong><code>relink-workspace</code> で再リンクする</strong><span>必ず <code>relink-workspace</code> へ移動してからビルド・テストを実行します（Windows では <code>.cargo/config.toml</code> の <code>+crt-static</code> を読み込み、macOS で <code>NomaYeah.app</code> を再構築する場合は <code>cargo xtask bundle-macos</code> または <code>codesign --force --sign -</code> で再署名します）。</span></li>
         </ol>
         <div class="code" data-lang="shell">
-          <div class="code-bar"><span class="code-lang">PowerShell</span><span class="copy"><button type="button" class="copy-button" command="--copy" commandfor="code-relink" aria-label="再リンクビルドとテストのコマンドをコピー"><span class="copy-label">コピー</span></button><span class="tip" role="status"></span></span></div>
-          <pre tabindex="0" role="region" aria-label="LGPL 再リンクと回帰テストのコマンド"><code id="code-relink">Push-Location .\relink-workspace
+          <div class="code-bar"><span class="code-lang">PowerShell / Shell</span><span class="copy"><button type="button" class="copy-button" command="--copy" commandfor="code-relink" aria-label="再リンクビルドとテストのコマンドをコピー"><span class="copy-label">コピー</span></button><span class="tip" role="status"></span></span></div>
+          <pre tabindex="0" role="region" aria-label="LGPL 再リンクと回帰テストのコマンド"><code id="code-relink"># Windows (PowerShell)
+Push-Location .\relink-workspace
 try {
   cargo build --release --locked
   cargo test --release --locked
 } finally {
   Pop-Location
-}</code></pre>
+}
+
+# macOS (zsh / bash)
+(cd relink-workspace &amp;&amp; cargo build --release --locked &amp;&amp; cargo test --release --locked)</code></pre>
         </div>
       </section>
 
@@ -150,7 +154,7 @@ try {
         </aside>
         <dl class="spec">
           <div><dt>対象バージョン</dt><dd>最新の <code>main</code> ブランチ、および直近 3 つの GitHub Release（公開初版 <code>1.5.0</code> 以降）。</dd></div>
-          <div><dt>脅威モデル</dt><dd>ローカル実行アプリであり、ネットワーク通信や HTTP リスナーは持ちません。細工された音声・画像（4 GiB RIFF32 上限、32 MiB／16,384 px／<span class="nw">64 MP</span> 画像上限、1 MiB 正規表現上限）、symlink／NTFS ジャンクション脱出、TOCTOU、MCP 境界違反に対して多層防御を行います。</dd></div>
+          <div><dt>脅威モデル</dt><dd>完全ローカル実行のデスクトップアプリであり、ネットワーク通信や HTTP リスナーは持ちません。細工された音声・画像（4 GiB RIFF32 上限、32 MiB／16,384 px／<span class="nw">64 MP</span> 画像上限、1 MiB 正規表現上限）、symlink／NTFS ジャンクション脱出、TOCTOU、MCP 境界違反に対して多層防御を行います。macOS 配布バイナリは ad-hoc 署名・公証なし・ベストエフォート提供であり、初回起動時の Gatekeeper 警告は想定挙動です。</dd></div>
           <div><dt>対応目安</dt><dd>ベストエフォート（正式な SLA なし）。受領確認 7 日以内・トリアージ 14 日以内を非拘束の目安とし、人間オーナー（<code>@nayuengin</code>）が直接確認します。</dd></div>
         </dl>
       </section>

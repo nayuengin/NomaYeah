@@ -1,9 +1,11 @@
 # Windowsでlibmp3lameを差し替えて再リンクする
 
-各 GitHub Release には、NSIS インストーラーと同時に
+各 GitHub Release には、NSIS インストーラーおよび macOS (Apple Silicon) 用アプリバンドルアーカイブと同時に
 `vX.Y.Z-lgpl-relink-kit.zip` が添付されます。キットは、同じ release tag の完全なアプリケーション
 ソース、`mp3lame-encoder-0.2.5`、`mp3lame-sys-0.1.11`、その crate に同梱された
 LAME 3.100 ソース（コンパイル対象の `libmp3lame` は `LGPL-2.0-or-later` と `gain_analysis.c`/`.h` の `LGPL-2.1-or-later` が混在）、ライセンス本文（`GNU-LGPL-2.0.txt` / `GNU-LGPL-2.1.txt` / `GNU-LGPL-3.0.txt` / `GNU-GPL-3.0.txt`）、notice、SHA-256 manifest を含みます。
+
+macOS (Apple Silicon) 向けの手順は [`docs/MACOS_RELINK.md`](MACOS_RELINK.md) を参照してください。
 
 ## 必要環境
 

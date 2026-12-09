@@ -6,24 +6,42 @@
 //! 6s survival -> process termination -> silent uninstall -> up to 15s polling for directory &
 //! registry removal -> post-cleanup check that no trace remains.
 
+#[cfg(windows)]
 use std::fs::{self, File};
-use std::io::{BufWriter, Write};
+#[cfg(windows)]
+use std::io::BufWriter;
+use std::io::{BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::process::{Child, Stdio};
+use std::sync::mpsc;
+use std::time::{Duration, Instant};
+#[cfg(windows)]
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde_json::Value;
 
-use crate::bundle::{MAIN_BINARY_NAME, MCP_BINARY_NAME, REQUIRED_LEGAL_RESOURCES};
+#[cfg(any(windows, test))]
+use crate::bundle::REQUIRED_LEGAL_RESOURCES;
+use crate::bundle::{MAIN_BINARY_NAME, MCP_BINARY_NAME};
+use crate::tool_command;
+#[cfg(windows)]
 use crate::{fs_safety, lock};
 
 const DEFAULT_PRODUCT_NAME: &str = "NomaYeah";
 const DEFAULT_MAIN_BINARY: &str = MAIN_BINARY_NAME;
 const DEFAULT_MCP_BINARY: &str = MCP_BINARY_NAME;
+#[cfg(any(windows, test))]
 const OBSERVE_DURATION: Duration = Duration::from_secs(6);
+#[cfg(any(windows, test))]
 const PROCESS_EXIT_WAIT: Duration = Duration::from_secs(10);
 const HANDLE_RELEASE_WAIT: Duration = Duration::from_secs(1);
+#[cfg(any(windows, test))]
 const UNINSTALL_POLL_TIMEOUT: Duration = Duration::from_secs(15);
+#[cfg(any(windows, test))]
 const UNINSTALL_POLL_INTERVAL: Duration = Duration::from_millis(500);
+const MCP_INIT_TIMEOUT: Duration = Duration::from_secs(10);
+const MCP_EXIT_TIMEOUT: Duration = Duration::from_secs(5);
+const MCP_INITIALIZE_REQUEST: &str = "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2025-11-25\",\"capabilities\":{},\"clientInfo\":{\"name\":\"xtask-installer-smoke\",\"version\":\"1.0.0\"}}}\n";
 
 const USAGE: &str = "usage: cargo xtask installer-smoke --type nsis --installer <path> \
 --expected-version <X.Y.Z> --log <path> [--product-name <name>] [--main-binary <name>] [--mcp-binary <name>]";
@@ -38,6 +56,7 @@ pub struct SmokeOptions {
     pub log_path: PathBuf,
 }
 
+#[cfg(any(windows, test))]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CapturedOutput {
     pub exit_code: i32,
@@ -53,6 +72,7 @@ pub struct McpInitializeProbe {
     pub exit_code: i32,
 }
 
+#[cfg(any(windows, test))]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NsisRegistryEntry {
     pub install_location: Option<String>,
@@ -61,6 +81,7 @@ pub struct NsisRegistryEntry {
     pub display_version: Option<String>,
 }
 
+#[cfg(any(windows, test))]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ArpEntry {
     pub root: String,
@@ -68,14 +89,17 @@ pub struct ArpEntry {
     pub display_name: Option<String>,
 }
 
+#[cfg(any(windows, test))]
 pub trait SmokeLogger {
     fn log(&mut self, line: &str);
 }
 
+#[cfg(windows)]
 struct TeeLogger {
     writer: BufWriter<File>,
 }
 
+#[cfg(windows)]
 impl TeeLogger {
     fn create(path: &Path) -> Result<Self, String> {
         if let Some(parent) = path.parent() {
@@ -101,6 +125,7 @@ impl TeeLogger {
     }
 }
 
+#[cfg(windows)]
 impl SmokeLogger for TeeLogger {
     fn log(&mut self, line: &str) {
         let secs = SystemTime::now()
@@ -114,12 +139,14 @@ impl SmokeLogger for TeeLogger {
     }
 }
 
+#[cfg(any(windows, test))]
 pub trait RunningProcess {
     fn id(&self) -> u32;
     fn try_wait(&mut self) -> Result<Option<i32>, String>;
     fn kill_and_wait(&mut self, timeout: Duration) -> Result<(), String>;
 }
 
+#[cfg(any(windows, test))]
 pub trait SmokeHost {
     type Process: RunningProcess;
 
@@ -149,8 +176,15 @@ pub fn run(args: &[&str]) -> Result<(), String> {
 pub fn run_with_options(options: &SmokeOptions) -> Result<(), String> {
     #[cfg(not(windows))]
     {
-        let _ = options;
-        Err("installer-smoke is supported on Windows only".to_owned())
+        Err(format!(
+            "installer-smoke is supported on Windows only (installer={}, expected_version={}, product_name={}, main_binary={}, mcp_binary={}, log={})",
+            options.installer_path.display(),
+            options.expected_version,
+            options.product_name,
+            options.main_binary_name,
+            options.mcp_binary_name,
+            options.log_path.display(),
+        ))
     }
     #[cfg(windows)]
     {
@@ -254,10 +288,12 @@ fn validate_expected_version(version: &str) -> Result<(), String> {
     Ok(())
 }
 
+#[cfg(any(windows, test))]
 fn strip_wrapping_quotes(value: &str) -> &str {
     value.trim().trim_matches('"')
 }
 
+#[cfg(any(windows, test))]
 fn first_three_segments(version: &str) -> Option<String> {
     let mut parts = version.trim().split('.');
     let major = parts.next()?.trim();
@@ -282,6 +318,7 @@ fn first_three_segments(version: &str) -> Option<String> {
     ))
 }
 
+#[cfg(any(windows, test))]
 pub fn assert_version_match(
     exe_path: &Path,
     candidates: &[String],
@@ -361,6 +398,7 @@ pub fn parse_mcp_initialize_response(
     Ok((server_name, server_version, has_tools_capability))
 }
 
+#[cfg(any(windows, test))]
 fn assert_mcp_version_cli<H: SmokeHost>(
     host: &mut H,
     logger: &mut dyn SmokeLogger,
@@ -400,6 +438,7 @@ fn assert_mcp_version_cli<H: SmokeHost>(
     Ok(())
 }
 
+#[cfg(any(windows, test))]
 fn assert_mcp_stdio_initialize<H: SmokeHost>(
     host: &mut H,
     logger: &mut dyn SmokeLogger,
@@ -441,12 +480,14 @@ fn assert_mcp_stdio_initialize<H: SmokeHost>(
     Ok(())
 }
 
+#[cfg(any(windows, test))]
 pub fn find_arp_entry<'a>(entries: &'a [ArpEntry], product_name: &str) -> Option<&'a ArpEntry> {
     entries
         .iter()
         .find(|entry| entry.display_name.as_deref() == Some(product_name))
 }
 
+#[cfg(any(windows, test))]
 fn assert_product_not_installed<H: SmokeHost>(host: &H, product_name: &str) -> Result<(), String> {
     if host.read_nsis_uninstall_entry(product_name)?.is_some() {
         return Err(format!(
@@ -463,6 +504,7 @@ fn assert_product_not_installed<H: SmokeHost>(host: &H, product_name: &str) -> R
     Ok(())
 }
 
+#[cfg(any(windows, test))]
 fn assert_process_launch_and_survival<H: SmokeHost>(
     host: &mut H,
     logger: &mut dyn SmokeLogger,
@@ -505,6 +547,7 @@ fn assert_process_launch_and_survival<H: SmokeHost>(
     }
 }
 
+#[cfg(any(windows, test))]
 fn invoke_nsis_cleanup<H: SmokeHost>(
     host: &mut H,
     logger: &mut dyn SmokeLogger,
@@ -586,6 +629,7 @@ fn invoke_nsis_cleanup<H: SmokeHost>(
     Ok(())
 }
 
+#[cfg(any(windows, test))]
 fn combine_smoke_errors(primary: Option<String>, cleanup: Option<String>) -> Result<(), String> {
     match (primary, cleanup) {
         (Some(primary_msg), Some(cleanup_msg)) => Err(format!(
@@ -597,6 +641,7 @@ fn combine_smoke_errors(primary: Option<String>, cleanup: Option<String>) -> Res
     }
 }
 
+#[cfg(any(windows, test))]
 pub fn run_nsis_smoke<H: SmokeHost>(
     host: &mut H,
     logger: &mut dyn SmokeLogger,
@@ -712,13 +757,126 @@ pub fn run_nsis_smoke<H: SmokeHost>(
     Ok(())
 }
 
+/// Spawns a bundled `nomayeah-mcp` binary in isolated `--read-only` mode, sends an MCP
+/// `initialize` JSON-RPC request over stdio, verifies the response, and waits for clean EOF exit.
+pub fn probe_mcp_stdio_initialize_process(exe_path: &Path) -> Result<McpInitializeProbe, String> {
+    let isolated_data = tempfile::Builder::new()
+        .prefix("nomayeah-mcp-smoke-")
+        .tempdir()
+        .map_err(|error| format!("cannot create isolated MCP smoke data dir: {error}"))?;
+    let mut child = tool_command(exe_path)
+        .arg("--read-only")
+        .env("NOMAYEAH_DATA_DIR", isolated_data.path())
+        .env_remove("NOMAYEAH_ALLOWED_DIRS")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .map_err(|error| format!("cannot spawn MCP binary ({}): {error}", exe_path.display()))?;
+
+    let mut stdin = child
+        .stdin
+        .take()
+        .ok_or_else(|| "MCP child process missing piped stdin".to_owned())?;
+    let stdout = child
+        .stdout
+        .take()
+        .ok_or_else(|| "MCP child process missing piped stdout".to_owned())?;
+
+    let (tx, rx) = mpsc::channel::<Result<String, String>>();
+    let reader_handle = std::thread::spawn(move || {
+        let mut reader = BufReader::new(stdout);
+        loop {
+            let mut line = String::new();
+            match reader.read_line(&mut line) {
+                Ok(0) => {
+                    let _ = tx.send(Err(
+                        "MCP stdio server closed stdout before responding to initialize".to_owned(),
+                    ));
+                    break;
+                }
+                Ok(_) => {
+                    if !line.trim().is_empty() {
+                        let _ = tx.send(Ok(line));
+                        break;
+                    }
+                }
+                Err(error) => {
+                    let _ = tx.send(Err(format!("error reading MCP stdout: {error}")));
+                    break;
+                }
+            }
+        }
+    });
+
+    let write_result = stdin
+        .write_all(MCP_INITIALIZE_REQUEST.as_bytes())
+        .and_then(|()| stdin.flush())
+        .map_err(|error| format!("failed writing MCP initialize request: {error}"));
+
+    let response_result = match write_result {
+        Ok(()) => match rx.recv_timeout(MCP_INIT_TIMEOUT) {
+            Ok(line_result) => line_result,
+            Err(_) => Err(format!(
+                "timed out after {}s waiting for MCP stdio initialize response from {}",
+                MCP_INIT_TIMEOUT.as_secs(),
+                exe_path.display()
+            )),
+        },
+        Err(error) => Err(error),
+    };
+
+    // Close stdin to signal clean EOF so the stdio server exits gracefully.
+    drop(stdin);
+
+    let exit_code_result = wait_or_kill_child(&mut child, MCP_EXIT_TIMEOUT);
+    let _ = reader_handle.join();
+    std::thread::sleep(HANDLE_RELEASE_WAIT);
+
+    let response_line = response_result?;
+    let (server_name, server_version, has_tools_capability) =
+        parse_mcp_initialize_response(&response_line)?;
+    let exit_code = exit_code_result?;
+
+    Ok(McpInitializeProbe {
+        server_name,
+        server_version,
+        has_tools_capability,
+        exit_code,
+    })
+}
+
+fn wait_or_kill_child(child: &mut Child, timeout: Duration) -> Result<i32, String> {
+    let deadline = Instant::now() + timeout;
+    loop {
+        match child.try_wait() {
+            Ok(Some(status)) => return Ok(status.code().unwrap_or(-1)),
+            Ok(None) => {
+                if Instant::now() >= deadline {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    return Err(format!(
+                        "MCP stdio process PID={} did not exit within {}s after stdin EOF",
+                        child.id(),
+                        timeout.as_secs()
+                    ));
+                }
+                std::thread::sleep(Duration::from_millis(50));
+            }
+            Err(error) => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return Err(format!("cannot inspect MCP stdio child exit: {error}"));
+            }
+        }
+    }
+}
+
 #[cfg(windows)]
 mod windows_host {
     use std::fs;
-    use std::io::{BufRead, BufReader, Write};
     use std::path::Path;
     use std::process::{Child, Stdio};
-    use std::sync::mpsc;
     use std::time::{Duration, Instant};
 
     use pelite::resources::version_info::{VersionInfo, Visit};
@@ -728,15 +886,12 @@ mod windows_host {
     use winreg::{RegKey, HKEY};
 
     use super::{
-        parse_mcp_initialize_response, ArpEntry, CapturedOutput, McpInitializeProbe,
-        NsisRegistryEntry, RunningProcess, SmokeHost, HANDLE_RELEASE_WAIT,
+        probe_mcp_stdio_initialize_process, ArpEntry, CapturedOutput, McpInitializeProbe,
+        NsisRegistryEntry, RunningProcess, SmokeHost,
     };
     use crate::tool_command;
 
     const UNINSTALL_SUBKEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Uninstall";
-    const MCP_INIT_TIMEOUT: Duration = Duration::from_secs(10);
-    const MCP_EXIT_TIMEOUT: Duration = Duration::from_secs(5);
-    const MCP_INITIALIZE_REQUEST: &str = "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2025-11-25\",\"capabilities\":{},\"clientInfo\":{\"name\":\"xtask-installer-smoke\",\"version\":\"1.0.0\"}}}\n";
 
     pub struct WindowsSmokeHost {
         started: Instant,
@@ -892,93 +1047,7 @@ mod windows_host {
             &mut self,
             exe_path: &Path,
         ) -> Result<McpInitializeProbe, String> {
-            let isolated_data = tempfile::Builder::new()
-                .prefix("nomayeah-mcp-smoke-")
-                .tempdir()
-                .map_err(|error| format!("cannot create isolated MCP smoke data dir: {error}"))?;
-            let mut child = tool_command(exe_path)
-                .arg("--read-only")
-                .env("NOMAYEAH_DATA_DIR", isolated_data.path())
-                .env_remove("NOMAYEAH_ALLOWED_DIRS")
-                .stdin(Stdio::piped())
-                .stdout(Stdio::piped())
-                .stderr(Stdio::null())
-                .spawn()
-                .map_err(|error| {
-                    format!("cannot spawn MCP binary ({}): {error}", exe_path.display())
-                })?;
-
-            let mut stdin = child
-                .stdin
-                .take()
-                .ok_or_else(|| "MCP child process missing piped stdin".to_owned())?;
-            let stdout = child
-                .stdout
-                .take()
-                .ok_or_else(|| "MCP child process missing piped stdout".to_owned())?;
-
-            let (tx, rx) = mpsc::channel::<Result<String, String>>();
-            let reader_handle = std::thread::spawn(move || {
-                let mut reader = BufReader::new(stdout);
-                loop {
-                    let mut line = String::new();
-                    match reader.read_line(&mut line) {
-                        Ok(0) => {
-                            let _ = tx.send(Err(
-                                "MCP stdio server closed stdout before responding to initialize"
-                                    .to_owned(),
-                            ));
-                            break;
-                        }
-                        Ok(_) => {
-                            if !line.trim().is_empty() {
-                                let _ = tx.send(Ok(line));
-                                break;
-                            }
-                        }
-                        Err(error) => {
-                            let _ = tx.send(Err(format!("error reading MCP stdout: {error}")));
-                            break;
-                        }
-                    }
-                }
-            });
-
-            let write_result = stdin
-                .write_all(MCP_INITIALIZE_REQUEST.as_bytes())
-                .and_then(|()| stdin.flush())
-                .map_err(|error| format!("failed writing MCP initialize request: {error}"));
-
-            let response_result = match write_result {
-                Ok(()) => match rx.recv_timeout(MCP_INIT_TIMEOUT) {
-                    Ok(line_result) => line_result,
-                    Err(_) => Err(format!(
-                        "timed out after {}s waiting for MCP stdio initialize response from {}",
-                        MCP_INIT_TIMEOUT.as_secs(),
-                        exe_path.display()
-                    )),
-                },
-                Err(error) => Err(error),
-            };
-
-            // Close stdin to signal clean EOF so the stdio server exits gracefully.
-            drop(stdin);
-
-            let exit_code_result = wait_or_kill_child(&mut child, MCP_EXIT_TIMEOUT);
-            let _ = reader_handle.join();
-            std::thread::sleep(HANDLE_RELEASE_WAIT);
-
-            let response_line = response_result?;
-            let (server_name, server_version, has_tools_capability) =
-                parse_mcp_initialize_response(&response_line)?;
-            let exit_code = exit_code_result?;
-
-            Ok(McpInitializeProbe {
-                server_name,
-                server_version,
-                has_tools_capability,
-                exit_code,
-            })
+            probe_mcp_stdio_initialize_process(exe_path)
         }
 
         fn spawn_app(&mut self, exe_path: &Path) -> Result<Self::Process, String> {
@@ -998,32 +1067,6 @@ mod windows_host {
 
         fn sleep(&mut self, duration: Duration) {
             std::thread::sleep(duration);
-        }
-    }
-
-    fn wait_or_kill_child(child: &mut Child, timeout: Duration) -> Result<i32, String> {
-        let deadline = Instant::now() + timeout;
-        loop {
-            match child.try_wait() {
-                Ok(Some(status)) => return Ok(status.code().unwrap_or(-1)),
-                Ok(None) => {
-                    if Instant::now() >= deadline {
-                        let _ = child.kill();
-                        let _ = child.wait();
-                        return Err(format!(
-                            "MCP stdio process PID={} did not exit within {}s after stdin EOF",
-                            child.id(),
-                            timeout.as_secs()
-                        ));
-                    }
-                    std::thread::sleep(Duration::from_millis(50));
-                }
-                Err(error) => {
-                    let _ = child.kill();
-                    let _ = child.wait();
-                    return Err(format!("cannot inspect MCP stdio child exit: {error}"));
-                }
-            }
         }
     }
 

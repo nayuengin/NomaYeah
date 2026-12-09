@@ -31,17 +31,19 @@ GitHub の非公開報告画面を利用できない場合は、`github@nayuengi
 1. **受領確認** *(目安: 7 日以内)* — 非公開アドバイザリスレッドで受領を連絡
 2. **トリアージ・範囲確認** *(目安: 14 日以内)* — 再現確認、対象範囲・深刻度の判定
 3. **非公開修正・検証** — GitHub Security Advisory の一時非公開フォーク等で修正し、`cargo xtask verify`（全 11 ゲート）およびリリース前検証を実施
-4. **協調リリースと公開** — 修正版リリース（NSIS インストーラーおよび LGPL 再リンクキット）を公開したうえで Security Advisory を公開（希望があれば報告者クレジットを記載）
+4. **協調リリースと公開** — 修正版リリース（Windows NSIS インストーラー、macOS Apple Silicon 用アプリバンドルアーカイブ、および共通 LGPL 再リンクキット）を公開したうえで Security Advisory を公開（希望があれば報告者クレジットを記載）
 
 ## 脅威モデル
 
-本アプリは **ローカル実行** の Windows アプリケーションであり、デスクトップ GUI（`nomayeah.exe`）とローカル stdio MCP サーバー（`nomayeah-mcp.exe`）の 2 バイナリで構成されます。現行版ではネットワーク通信・HTTP リスナーを持ちません。
+本アプリは **ローカル実行** のデスクトップアプリケーションであり、デスクトップ GUI（Windows: `nomayeah.exe`、macOS: `NomaYeah.app/Contents/MacOS/nomayeah`）とローカル stdio MCP サーバー（Windows: `nomayeah-mcp.exe`、macOS: `NomaYeah.app/Contents/MacOS/nomayeah-mcp`）の 2 バイナリで構成されます。現行版ではネットワーク通信・HTTP リスナーを持ちません。
+
+- **macOS 配布バイナリの署名境界**: GitHub Releases で配布する macOS（Apple Silicon / `aarch64-apple-darwin`）用 `NomaYeah_<version>_macos-arm64.zip` は **ad-hoc 署名・Apple 公証（Notarization）なし・ベストエフォート提供** です（Intel Mac は対象外）。初回起動時の Gatekeeper 警告は設計上想定される挙動であり、バイナリの改ざん検知には GitHub Releases の公式配布元確認および `codesign --verify --deep --strict` を利用してください。
 
 主な保護対象は:
 
 - ユーザーの音声データ（WAV / MP3 / OGG / FLAC）およびメタデータ・ジャケット画像（個人情報や C2PA 来歴情報を含む可能性）
 - ローカルファイルシステムの境界（変換時の非上書き、直接編集時の原子的置換と検証、MCP 時の許可ルート隔離）
-- アプリケーションデータ（プリセット `%APPDATA%\nayuengin\NomaYeah\`、Undo ジャーナル `%LOCALAPPDATA%\nayuengin\NomaYeah\undo\`、環境変数 `NOMAYEAH_DATA_DIR` で上書き可能）
+- アプリケーションデータ（Windows: プリセット `%APPDATA%\nayuengin\NomaYeah\`、Undo ジャーナル `%LOCALAPPDATA%\nayuengin\NomaYeah\undo\`；macOS: `$XDG_CONFIG_HOME/nayuengin/NomaYeah/` および `$XDG_DATA_HOME/nayuengin/NomaYeah/undo/`。いずれも環境変数 `NOMAYEAH_DATA_DIR` で上書き可能）
 
 想定する脅威と防御策:
 

@@ -105,6 +105,14 @@
 
       <section aria-labelledby="runtime">
         <h2 id="runtime">起動と実行時の問題</h2>
+        <h3>macOS で「開発元を検証できないため開けません」または「壊れているため開けません」と表示される</h3>
+        <p>配布している macOS（Apple Silicon / <code>aarch64-apple-darwin</code>）用バイナリ（<code>NomaYeah.app</code>）は <strong>ad-hoc 署名・公証なし・ベストエフォート提供</strong> のため、ダウンロード直後の初回起動は Gatekeeper でブロックされます（Intel Mac は対象外）。</p>
+        <p><code>NomaYeah.app</code> を <code>/Applications</code> へコピーしたうえで、一度起動して警告を閉じたあとに <strong>システム設定 → プライバシーとセキュリティ →「このまま開く」</strong> をクリックするか、ターミナルで次のコマンドを実行して quarantine 属性を除去してください。</p>
+        <div class="code" data-lang="shell">
+          <div class="code-bar"><span class="code-lang">zsh / bash</span><span class="copy"><button type="button" class="copy-button" command="--copy" commandfor="code-ts-gatekeeper" aria-label="quarantine 除去コマンドをコピー"><span class="copy-label">コピー</span></button><span class="tip" role="status"></span></span></div>
+          <pre tabindex="0" role="region" aria-label="macOS quarantine 除去コマンド"><code id="code-ts-gatekeeper">xattr -dr com.apple.quarantine /Applications/NomaYeah.app</code></pre>
+        </div>
+
         <h3>「画面を表示できませんでした」ダイアログが出て終了する</h3>
         <p>GUI は <code>eframe</code> の <code>glow</code>（OpenGL 2.0 以上）で描画します。GPU のない仮想マシン、一部のリモートデスクトップ、古いグラフィックスドライバーでは OpenGL の初期化に失敗します。</p>
         <p>グラフィックスドライバーを更新するか、仮想マシンで 3D アクセラレーションを有効にしてから起動してください。</p>
@@ -160,11 +168,11 @@ cargo xtask verify          # 全 11 ゲートを再実行</code></pre>
       <section aria-labelledby="limitations">
         <h2 id="limitations">既知の制約</h2>
         <ul class="plain">
-          <li><strong>配布バイナリは Windows x64 のみ</strong>: 公式サポートおよび配布バイナリ（NSIS インストーラー・LGPL 再リンクキット）の対象は Windows 10（22H2 以降）と Windows 11（x64、OpenGL 2.0 以上・標準日本語フォント）です。macOS はソースビルドおよびローカル実行に対応しています（その他の OS はサポート対象外）。</li>
+          <li><strong>対応プラットフォームと配布方針</strong>: 公式サポートの中心は Windows 10（22H2 以降）と Windows 11（x64、OpenGL 2.0 以上・標準日本語フォント）です。macOS 12 以降（Apple Silicon / <code>aarch64-apple-darwin</code>）向けには <strong>ad-hoc 署名・公証なし・ベストエフォート提供</strong> の <code>NomaYeah.app</code> ZIP（次回リリース以降）およびソースビルドに対応します。Intel Mac やその他の OS は対象外です。</li>
           <li><strong>RIFF32 の 4 GiB 上限</strong>: RF64・BW64・Wave64 形式（4 GiB 超）の WAV は非対応で、切り捨てず明示拒否します。</li>
           <li><strong>FLAC のビット深度</strong>: 32-bit 整数 PCM と 32／64-bit IEEE float はサイレント量子化を避けるため FLAC 変換を拒否します。必要に応じて先に 24-bit へディザしてください。</li>
           <li><strong>C2PA 除去の対象外フレーム</strong>: ID3v2.2、タグ全体の unsynchronisation、拡張ヘッダー、圧縮・暗号化 ID3 フレームは推測で改変せずそのまま残します。</li>
-          <li><strong>事前ビルド済みインストーラー</strong>: 公開 Release の NSIS インストーラー（<code>NomaYeah_1.5.0_x64-setup.exe</code>）と再リンクキットはバイナリ配布開始後に公開予定です。それまではソースからビルドして利用できます。</li>
+          <li><strong>macOS バイナリ配布開始時期</strong>: <code>v1.5.0</code> の配布バイナリは Windows NSIS インストーラー（<code>NomaYeah_1.5.0_x64-setup.exe</code>）と再リンクキットのみです。macOS（Apple Silicon）向け <code>NomaYeah_&lt;version&gt;_macos-arm64.zip</code> は次回リリースから添付されます。</li>
         </ul>
       </section>
 

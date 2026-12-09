@@ -95,20 +95,20 @@
       <header class="doc-head">
         <nav class="crumbs" aria-label="Breadcrumb"><ol><li><a href="../">Home</a></li><li><a href="./">Getting Started</a></li><li aria-current="page">Installation & Build</li></ol></nav>
         <h1 id="top">Installation &amp; Build</h1>
-        <p class="doc-lead">Requirements for running NomaYeah on Windows, planned GitHub Releases assets, building both executables from source, and where presets and Undo history are stored.</p>
+        <p class="doc-lead">Requirements for running NomaYeah on Windows and macOS (Apple Silicon), GitHub Releases assets, macOS Gatekeeper workaround steps, building from source, and where presets and Undo history are stored.</p>
         <dl class="facts">
-          <div><dt>OS</dt><dd>Windows 10/11 (x64)</dd></div>
+          <div><dt>OS</dt><dd>Windows 10/11 (x64) · macOS 12+ (arm64)</dd></div>
           <div><dt>MSRV</dt><dd>Rust 1.95 (xtask 1.88)</dd></div>
-          <div><dt>Binaries</dt><dd><span class="nw">nomayeah.exe</span> / <span class="nw">nomayeah-mcp.exe</span></dd></div>
+          <div><dt>Binaries</dt><dd><span class="nw">nomayeah</span> / <span class="nw">nomayeah-mcp</span></dd></div>
         </dl>
       </header>
 
       <section aria-labelledby="env">
         <h2 id="env">Supported environment</h2>
         <dl class="spec">
-          <div><dt>OS</dt><dd>Official support and prebuilt binary releases (Windows NSIS installer and LGPL relink kit) remain Windows 10 (22H2 or later) / Windows 11 (x64). macOS source builds and local execution (<code>cargo build</code> / <code>cargo run</code> / <code>cargo test</code>) are also supported.</dd></div>
+          <div><dt>OS</dt><dd>Primary official support targets Windows 10 (22H2 or later) / Windows 11 (x64, NSIS installer). For macOS 12 or later on Apple Silicon (<code>aarch64-apple-darwin</code>), NomaYeah provides prebuilt <code>.app</code> bundle ZIPs (<strong>ad-hoc signed, not notarized, best-effort</strong>) alongside source builds (<code>cargo build</code> / <code>cargo run</code> / <code>cargo test</code>). Intel Macs are out of scope.</dd></div>
           <div><dt>Graphics (GUI)</dt><dd>OpenGL 2.0 or higher driver (native <code>eframe</code> / <code>glow</code> rendering; no WebView2 required). If unavailable, <code>nomayeah.exe</code> displays a native error dialog on launch.</dd></div>
-          <div><dt>Fonts (GUI)</dt><dd>Standard Windows UI fonts (<code>Segoe UI</code> and <code>Yu Gothic UI</code>, falling back to <code>Meiryo UI</code>), or macOS system fonts from <code>/System/Library/Fonts</code> when built from source. Fonts are loaded at runtime rather than bundled.</dd></div>
+          <div><dt>Fonts (GUI)</dt><dd>Standard Windows UI fonts (<code>Segoe UI</code> and <code>Yu Gothic UI</code>, falling back to <code>Meiryo UI</code>), or macOS system fonts from <code>/System/Library/Fonts</code>. Fonts are loaded at runtime rather than bundled.</dd></div>
           <div><dt>UI language (GUI)</dt><dd>The desktop GUI (<code>nomayeah.exe</code>) is currently available in <strong>Japanese only</strong> (English docs include exact Japanese UI labels in parentheses). MCP tool schemas and descriptions are in English.</dd></div>
           <div><dt>Network</dt><dd>Strictly local execution — zero telemetry, no update checker, and no HTTP listener.</dd></div>
         </dl>
@@ -116,20 +116,39 @@
 
       <section aria-labelledby="releases">
         <h2 id="releases">Downloads &amp; release assets</h2>
-        <p>The current version is <code>v1.5.0</code>. Once binary distribution starts, each <code>v&lt;version&gt;</code> tag on <a href="https://github.com/nayuengin/noma-yeah/releases" rel="noopener noreferrer">GitHub Releases</a> ships two matching assets:</p>
+        <p>The current version is <code>v1.5.0</code>. Each <code>v&lt;version&gt;</code> tag on <a href="https://github.com/nayuengin/noma-yeah/releases" rel="noopener noreferrer">GitHub Releases</a> distributes matching assets (the macOS Apple Silicon ZIP ships starting from the next release after <code>v1.5.0</code>):</p>
         <div class="table-wrap" tabindex="0" role="region" aria-labelledby="releases">
           <table>
             <thead><tr><th scope="col">Asset</th><th scope="col">Contents</th></tr></thead>
             <tbody>
               <tr><th scope="row"><code>NomaYeah_1.5.0_x64-setup.exe</code></th><td>Per-user (<code>currentUser</code>) Windows NSIS installer. Installs <code class="nw">nomayeah.exe</code>, <code class="nw">nomayeah-mcp.exe</code>, and 7 legal documents under <code>legal/</code> into <code class="nw">%LOCALAPPDATA%\NomaYeah\</code> by default.</td></tr>
-              <tr><th scope="row"><code>v1.5.0-lgpl-relink-kit.zip</code></th><td>Complete application source for the exact tag, LGPL crates and LAME 3.100 source, license texts, Windows relinking guide, and SHA-256 manifest.</td></tr>
+              <tr><th scope="row"><code>NomaYeah_&lt;version&gt;_macos-arm64.zip</code></th><td>macOS 12+ Apple Silicon (<code>aarch64-apple-darwin</code>) <code>NomaYeah.app</code> bundle archive (available starting from the next release; bundles <code>nomayeah</code>, <code>nomayeah-mcp</code>, and 7 legal documents under <code>Contents/Resources/legal/</code>). <strong>Ad-hoc signed, not notarized, best-effort</strong>; Intel Macs are out of scope.</td></tr>
+              <tr><th scope="row"><code>v1.5.0-lgpl-relink-kit.zip</code></th><td>Shared Windows/macOS relink kit: complete application source for the exact tag, LGPL crates and LAME 3.100 source, license texts, Windows &amp; macOS relinking guides, and SHA-256 manifest.</td></tr>
             </tbody>
           </table>
         </div>
-        <aside class="note" aria-label="Before prebuilt installers are published">
-          <p class="note-title">Build from source until installers are live</p>
-          <p>Until prebuilt installers appear on GitHub Releases, compile <code class="nw">nomayeah.exe</code> and <code class="nw">nomayeah-mcp.exe</code> locally using the steps below. Published releases are never pruned so past recipients can always retrieve their matching LGPL relink kit.</p>
+        <aside class="note" aria-label="Release retention policy">
+          <p class="note-title">Published releases and relink kits are kept permanently</p>
+          <p>For <code>v1.5.0</code> on macOS or unreleased commits, build locally from source using the steps below. Published releases are never pruned so past recipients can always retrieve their matching LGPL relink kit.</p>
         </aside>
+      </section>
+
+      <section aria-labelledby="macos-gatekeeper">
+        <h2 id="macos-gatekeeper">macOS (Apple Silicon) installation &amp; Gatekeeper workaround</h2>
+        <aside class="note" data-kind="warn" aria-label="macOS signing policy">
+          <p class="note-title">Ad-hoc signed, not notarized, best-effort</p>
+          <p>Prebuilt macOS binaries are ad-hoc signed without Apple Developer Program notarization. Because of this, macOS Gatekeeper will block the first launch after download ("Apple could not verify…" or "is damaged and can't be opened").</p>
+        </aside>
+        <ol class="steps">
+          <li><strong>Copy to <code>/Applications</code></strong><span>Extract <code>NomaYeah_&lt;version&gt;_macos-arm64.zip</code> and move <code>NomaYeah.app</code> into <code>/Applications</code>.</span></li>
+          <li><strong>Option A: Allow via System Settings</strong><span>Attempt to open <code>NomaYeah.app</code> once, dismiss the warning dialog, then open <strong>System Settings → Privacy &amp; Security</strong> and click <strong>Open Anyway</strong> next to the blocked-app notice.</span></li>
+          <li><strong>Option B: Clear the quarantine attribute in Terminal</strong><span>Alternatively, remove the quarantine attribute directly with the command below before launching.</span></li>
+        </ol>
+        <div class="code" data-lang="shell">
+          <div class="code-bar"><span class="code-lang">zsh / bash</span><span class="copy"><button type="button" class="copy-button" command="--copy" commandfor="code-macos-gatekeeper" aria-label="Copy quarantine removal command"><span class="copy-label">Copy</span></button><span class="tip" role="status"></span></span></div>
+          <pre tabindex="0" role="region" aria-label="macOS quarantine removal command"><code id="code-macos-gatekeeper">xattr -dr com.apple.quarantine /Applications/NomaYeah.app</code></pre>
+        </div>
+        <p class="fine">The bundled local MCP stdio server is located at <code>/Applications/NomaYeah.app/Contents/MacOS/nomayeah-mcp</code>. You can optionally verify ad-hoc signature integrity with <code>codesign --verify --deep --strict --verbose=2 /Applications/NomaYeah.app</code>.</p>
       </section>
 
       <section aria-labelledby="build">
@@ -157,7 +176,7 @@ cargo run
 cargo run --bin nomayeah-mcp -- --allow-dir &lt;dir&gt;
 cargo xtask verify</code></pre>
         </div>
-        <p class="fine">For pathless distribution binaries with automated host-path, static-CRT, and bare-PDB auditing, run <code>cargo xtask dist-build</code> (or <code>cargo xtask bundle</code> for the NSIS installer).</p>
+        <p class="fine">For pathless distribution binaries with automated host-path and binary hygiene auditing, run <code>cargo xtask dist-build</code> / <code>cargo xtask bundle</code> on Windows, or <code>cargo xtask bundle-macos</code> / <code>cargo xtask verify-macos-bundle</code> on Apple Silicon macOS.</p>
       </section>
 
       <section aria-labelledby="quickstart">
@@ -183,7 +202,7 @@ cargo xtask verify</code></pre>
             </tbody>
           </table>
         </div>
-        <p class="fine">On macOS / Unix (source builds), NomaYeah uses the XDG fallback paths <code>~/.config/nayuengin/NomaYeah/</code> (<code>presets.json</code> and <code>ui_prefs.json</code>) and <code>~/.local/share/nayuengin/NomaYeah/undo/</code> (Undo journal) — all overridable via <code>NOMAYEAH_DATA_DIR</code>.</p>
+        <p class="fine">On macOS / Unix (prebuilt <code>.app</code> and source builds), NomaYeah uses the XDG fallback paths <code>~/.config/nayuengin/NomaYeah/</code> (<code>presets.json</code> and <code>ui_prefs.json</code>) and <code>~/.local/share/nayuengin/NomaYeah/undo/</code> (Undo journal) — all overridable via <code>NOMAYEAH_DATA_DIR</code>.</p>
       </section>
 
       <nav class="pager" aria-label="Page navigation">
@@ -199,6 +218,7 @@ cargo xtask verify</code></pre>
     <ol>
       <li><a href="#env">Supported environment</a></li>
       <li><a href="#releases">Downloads & release assets</a></li>
+      <li><a href="#macos-gatekeeper">macOS installation & Gatekeeper</a></li>
       <li><a href="#build">Building from source</a></li>
       <li><a href="#quickstart">Quickstart: your first conversion</a></li>
       <li><a href="#data-paths">Persistent data locations</a></li>

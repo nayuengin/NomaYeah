@@ -12,19 +12,59 @@ use std::path::{Path, PathBuf};
 const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x0400;
 
 /// Returns `true` if `metadata` represents a symlink or (on Windows) an NTFS reparse point.
+#[cfg(windows)]
 pub fn is_link_like(metadata: &Metadata) -> bool {
-    if metadata.file_type().is_symlink() {
-        return true;
+    use std::os::windows::fs::MetadataExt;
+    metadata.file_type().is_symlink()
+        || (metadata.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT) != 0
+}
+
+/// Returns `true` if `metadata` represents a symlink.
+#[cfg(not(windows))]
+pub fn is_link_like(metadata: &Metadata) -> bool {
+    metadata.file_type().is_symlink()
+}
+
+/// Returns `true` when `path` is one of macOS's standard system root symlinks
+/// (`/var`, `/tmp`, `/etc`) verified to resolve directly to its real `/private/<name>` directory.
+#[cfg(target_os = "macos")]
+pub fn is_trusted_macos_system_root_symlink(path: &Path, metadata: &Metadata) -> bool {
+    if !metadata.file_type().is_symlink() {
+        return false;
     }
-    #[cfg(windows)]
-    {
-        use std::os::windows::fs::MetadataExt;
-        (metadata.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT) != 0
+    let (expected_rel, expected_abs) = if path == Path::new("/var") {
+        (Path::new("private/var"), Path::new("/private/var"))
+    } else if path == Path::new("/tmp") {
+        (Path::new("private/tmp"), Path::new("/private/tmp"))
+    } else if path == Path::new("/etc") {
+        (Path::new("private/etc"), Path::new("/private/etc"))
+    } else {
+        return false;
+    };
+    let Ok(link_target) = fs::read_link(path) else {
+        return false;
+    };
+    if link_target != expected_rel && link_target != expected_abs {
+        return false;
     }
-    #[cfg(not(windows))]
-    {
-        false
+    let Ok(target_meta) = fs::symlink_metadata(expected_abs) else {
+        return false;
+    };
+    if is_link_like(&target_meta) || !target_meta.file_type().is_dir() {
+        return false;
     }
+    matches!(fs::canonicalize(path), Ok(resolved) if resolved == expected_abs)
+}
+
+#[cfg(not(target_os = "macos"))]
+pub fn is_trusted_macos_system_root_symlink(_path: &Path, _metadata: &Metadata) -> bool {
+    false
+}
+
+/// Returns `true` when `metadata` is a symlink or NTFS reparse point that is NOT one of
+/// macOS's verified system root symlinks (`/var`, `/tmp`, `/etc` -> `/private/*`).
+pub fn is_untrusted_link_like(path: &Path, metadata: &Metadata) -> bool {
+    is_link_like(metadata) && !is_trusted_macos_system_root_symlink(path, metadata)
 }
 
 /// Validates that `path` and every ancestor component from the filesystem root down
@@ -50,7 +90,7 @@ pub fn validate_path_components(path: &Path, context: &str) -> Result<Metadata, 
                 component.display()
             )
         })?;
-        if is_link_like(&metadata) {
+        if is_untrusted_link_like(component, &metadata) {
             return Err(format!(
                 "{context} path contains a symlink or reparse point: {}",
                 component.display()
@@ -432,5 +472,31 @@ mod tests {
             let err = validate_regular_file(&link, "file link", false).unwrap_err();
             assert!(err.contains("symlink or reparse point"), "{err}");
         }
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn allows_verified_macos_system_root_symlinks_only() {
+        for trusted in ["/var", "/tmp", "/etc"] {
+            let path = Path::new(trusted);
+            let meta = fs::symlink_metadata(path).unwrap();
+            assert!(
+                is_trusted_macos_system_root_symlink(path, &meta),
+                "{trusted} should be recognized as a trusted macOS system root symlink"
+            );
+            assert!(
+                !is_untrusted_link_like(path, &meta),
+                "{trusted} must not be treated as an untrusted symlink"
+            );
+        }
+
+        let temp = TempDir::new().unwrap();
+        let target = temp.path().join("real");
+        fs::create_dir(&target).unwrap();
+        let user_link = temp.path().join("user-link");
+        std::os::unix::fs::symlink(&target, &user_link).unwrap();
+        let meta = fs::symlink_metadata(&user_link).unwrap();
+        assert!(!is_trusted_macos_system_root_symlink(&user_link, &meta));
+        assert!(is_untrusted_link_like(&user_link, &meta));
     }
 }

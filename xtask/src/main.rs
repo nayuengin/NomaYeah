@@ -6,6 +6,7 @@ mod fs_safety;
 mod hooks;
 mod installer_smoke;
 mod lock;
+mod macos_bundle;
 mod notices;
 mod notices_supplemental;
 mod release;
@@ -36,6 +37,8 @@ const USAGE: &str = "usage: cargo xtask <command>
   dist-build                     build pathless distribution exes (GUI + MCP, --profile dist) and audit them
   audit-paths [options] <path>.. scan built binaries or unpacked bundle trees for host paths / PE hygiene
   bundle [--out-dir <dir>]       build pathless dist exes (GUI + MCP), audit, and package the NSIS installer
+  bundle-macos [--out-dir <dir>] build pathless arm64 dist binaries, ad-hoc sign NomaYeah.app, and zip
+  verify-macos-bundle [options]  verify a packaged macOS arm64 .app ZIP (layout, codesign, MCP runtime)
   installer-smoke [options]      run the NSIS installer smoke test (install, verify, launch, uninstall)
   relink-kit [options]           build or verify the deterministic LGPL relink kit ZIP
   collect-assets [options]       validate and collect release assets into release-assets/
@@ -56,6 +59,8 @@ fn main() -> ExitCode {
         ["dist-build", rest @ ..] => dist_build::run_dist_build(rest),
         ["audit-paths", rest @ ..] => dist_build::run_audit_paths(rest),
         ["bundle", rest @ ..] => bundle::run(rest),
+        ["bundle-macos", rest @ ..] => macos_bundle::run_bundle(rest),
+        ["verify-macos-bundle", rest @ ..] => macos_bundle::run_verify(rest),
         ["installer-smoke", rest @ ..] => installer_smoke::run(rest),
         ["relink-kit", rest @ ..] => release::relink_kit::run(rest),
         ["collect-assets", rest @ ..] => release::collect::run(rest),

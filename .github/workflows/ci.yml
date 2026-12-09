@@ -511,3 +511,100 @@ jobs:
             fi
           done
           echo "All 11 quality gates passed."
+
+  macos-arm64:
+    name: macOS Apple Silicon (Build, Test, Bundle & Relink)
+    runs-on: macos-latest
+    timeout-minutes: 45
+    env:
+      CARGO_TERM_COLOR: always
+      CARGO_PROFILE_DEV_DEBUG: "0"
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Prepare macOS Apple Silicon Rust environment
+        shell: bash
+        run: |
+          set -euo pipefail
+          ARCH="$(uname -m)"
+          if [ "${ARCH}" != "arm64" ]; then
+            echo "::error::Expected Apple Silicon (arm64) runner, got ${ARCH}"
+            exit 1
+          fi
+          rustup toolchain install stable --target aarch64-apple-darwin --profile minimal --component clippy --no-self-update
+          rustup default stable-aarch64-apple-darwin
+          rustc --version
+          cargo --version
+
+      - name: Cache Cargo dependencies
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: |
+            . -> target
+            xtask -> target
+          shared-key: macos-arm64
+          cache-on-failure: true
+          env-vars: CARGO_PROFILE_DEV_DEBUG
+
+      - name: Configure git hooks path
+        shell: bash
+        run: cargo xtask install-hooks
+
+      - name: Run Clippy and tests (app & xtask) on macOS Apple Silicon
+        shell: bash
+        run: |
+          set -euo pipefail
+          cargo clippy --manifest-path Cargo.toml --all-targets --all-features -- -D warnings
+          cargo test --manifest-path Cargo.toml
+          cargo clippy --manifest-path xtask/Cargo.toml --all-targets --all-features -- -D warnings
+          cargo test --manifest-path xtask/Cargo.toml
+
+      - name: Build and verify ad-hoc signed macOS arm64 .app bundle ZIP
+        id: macos_bundle
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="$(sed -n 's/^version = "\([^"]*\)"/\1/p' Cargo.toml | head -n 1)"
+          if [ -z "${VERSION}" ]; then
+            echo "::error::Could not determine version from Cargo.toml"
+            exit 1
+          fi
+          cargo xtask bundle-macos --out-dir release-assets-macos
+          FILENAME="NomaYeah_${VERSION}_macos-arm64.zip"
+          ZIP_PATH="release-assets-macos/${FILENAME}"
+          cargo xtask verify-macos-bundle --zip "${ZIP_PATH}" --expected-version "${VERSION}"
+          SHA256="$(shasum -a 256 "${ZIP_PATH}" | awk '{print $1}')"
+          SIZE="$(stat -f '%z' "${ZIP_PATH}")"
+          echo "${SHA256}  ${FILENAME} (${SIZE} bytes)"
+          echo "zip_path=${ZIP_PATH}" >> "${GITHUB_OUTPUT}"
+
+      - name: Verify LGPL relink kit builds on macOS Apple Silicon
+        shell: bash
+        run: |
+          set -euo pipefail
+          cargo xtask relink-kit --source-ref HEAD --output-dir relink-smoke
+          KIT_ZIP="relink-smoke/HEAD-lgpl-relink-kit.zip"
+          cargo xtask relink-kit --verify "${KIT_ZIP}"
+          RELINK_EXTRACT="$(mktemp -d)"
+          trap 'rm -rf "${RELINK_EXTRACT}"' EXIT
+          unzip -q "${KIT_ZIP}" -d "${RELINK_EXTRACT}"
+          (cd "${RELINK_EXTRACT}" && shasum -a 256 -c SHA256SUMS.txt >/dev/null)
+          CONFIGURE_SCRIPT="$(find "${RELINK_EXTRACT}/third-party-source" -path '*/lame-3.100/configure' | head -n 1)"
+          if [ -z "${CONFIGURE_SCRIPT}" ] || [ ! -x "${CONFIGURE_SCRIPT}" ]; then
+            echo "::error::Extracted LAME configure script is missing or not executable: ${CONFIGURE_SCRIPT}"
+            exit 1
+          fi
+          cargo build --manifest-path "${RELINK_EXTRACT}/relink-workspace/Cargo.toml" --release --locked --bin nomayeah-mcp
+          "${RELINK_EXTRACT}/relink-workspace/target/release/nomayeah-mcp" --version
+
+      - name: Upload verified macOS arm64 bundle artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nomayeah-macos-arm64-ci
+          path: ${{ steps.macos_bundle.outputs.zip_path }}
+          retention-days: 3
+          if-no-files-found: error

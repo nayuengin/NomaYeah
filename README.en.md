@@ -9,7 +9,7 @@
   <a href="https://github.com/nayuengin/noma-yeah/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/nayuengin/noma-yeah/ci.yml?branch=main&amp;label=CI&amp;style=flat-square&amp;labelColor=111C30" alt="CI status" /></a>
   <a href="./Cargo.toml"><img src="https://img.shields.io/badge/dynamic/toml?url=https%3A%2F%2Fraw.githubusercontent.com%2Fnayuengin%2FNomaYeah%2Fmain%2FCargo.toml&amp;query=%24.package%5B%27rust-version%27%5D&amp;suffix=%2B&amp;label=Rust&amp;color=F35B18&amp;style=flat-square&amp;labelColor=111C30" alt="Minimum supported Rust version, read from Cargo.toml" /></a>
   <a href="./docs/MCP_REFERENCE.md"><img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fnayuengin%2FNomaYeah%2Fmain%2Fsite%2Ffacts.json&amp;query=%24.mcp.total_tools&amp;suffix=%20tools&amp;label=MCP&amp;color=F35B18&amp;style=flat-square&amp;labelColor=111C30" alt="MCP tool count, read from site/facts.json" /></a>
-  <img src="https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011%20(x64)-58E2F4?style=flat-square&amp;labelColor=111C30" alt="Platform: Windows 10 / 11 (x64)" />
+  <img src="https://img.shields.io/badge/Platform-Windows%20(x64)%20%7C%20macOS%20(Apple%20Silicon)-58E2F4?style=flat-square&amp;labelColor=111C30" alt="Platform: Windows 10 / 11 (x64) | macOS (Apple Silicon)" />
   <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-58E2F4?style=flat-square&amp;labelColor=111C30" alt="License: MIT" /></a>
 </p>
 
@@ -55,12 +55,12 @@
 
 | Item | Requirement |
 | --- | --- |
-| **OS** | Windows 10 (22H2 or later) / Windows 11 (x64) (official support & prebuilt binaries); macOS (source build & local execution) |
+| **OS** | Windows 10 (22H2 or later) / Windows 11 (x64) (official support & prebuilt NSIS installer); macOS 12 or later on Apple Silicon (`aarch64-apple-darwin`) (prebuilt `.app` bundle ZIP — **ad-hoc signed, not notarized, best-effort** — plus source builds; Intel Mac is out of scope) |
 | **Graphics (GUI)** | OpenGL 2.0 or higher graphics driver (if unavailable, `nomayeah.exe` shows a native error dialog on launch) |
-| **Fonts (GUI)** | Standard Windows UI fonts (`Segoe UI` and `Yu Gothic UI`, falling back to `Meiryo UI`), or macOS system fonts from `/System/Library/Fonts` when built from source (fonts are loaded at runtime rather than bundled) |
+| **Fonts (GUI)** | Standard Windows UI fonts (`Segoe UI` and `Yu Gothic UI`, falling back to `Meiryo UI`), or macOS system fonts from `/System/Library/Fonts` (fonts are loaded at runtime rather than bundled) |
 | **UI Language (GUI)** | Japanese only (`nomayeah-mcp.exe` tool schemas and descriptions are in English) |
 
-Official support and prebuilt binary releases (Windows NSIS installer and LGPL relink kit) remain **Windows 10 (22H2+) / Windows 11 (x64)**. **macOS source builds and local execution (`cargo build` / `cargo run` / `cargo test`)** are also supported.
+Primary official support targets **Windows 10 (22H2+) / Windows 11 (x64)** (NSIS installer). For **macOS on Apple Silicon (`aarch64-apple-darwin`)**, NomaYeah provides prebuilt `.app` bundle archives (`NomaYeah_<version>_macos-arm64.zip` — **ad-hoc signed, not notarized, best-effort**) alongside source builds (`cargo build` / `cargo run` / `cargo test`). Intel Macs (`x86_64-apple-darwin`) are out of scope.
 
 ## Quickstart: Your First Conversion
 
@@ -78,8 +78,25 @@ Official support and prebuilt binary releases (Windows NSIS installer and LGPL r
 ## Downloads & Releases
 
 - **Current version**: `v1.5.0` (see [`CHANGELOG.md`](./CHANGELOG.md))
-- Prebuilt Windows NSIS installers (`NomaYeah_<version>_x64-setup.exe`, bundling both `nomayeah.exe` and `nomayeah-mcp.exe` plus `legal/` notices) and the matching LGPL relink kit (`v<version>-lgpl-relink-kit.zip`) will be published on the [GitHub Releases](https://github.com/nayuengin/noma-yeah/releases) page once binary distribution begins.
-- Until prebuilt installers are published on Releases, build NomaYeah from source using the steps below.
+- Prebuilt archives and the shared LGPL relink kit are published on [GitHub Releases](https://github.com/nayuengin/noma-yeah/releases):
+  - **Windows (x64)**: `NomaYeah_<version>_x64-setup.exe` (NSIS installer bundling `nomayeah.exe`, `nomayeah-mcp.exe`, and `legal/` notices)
+  - **macOS (Apple Silicon / `aarch64-apple-darwin`)**: `NomaYeah_<version>_macos-arm64.zip` (available starting from the next release after `v1.5.0`; contains `NomaYeah.app` with `nomayeah`, `nomayeah-mcp`, and `Contents/Resources/legal/` notices — **ad-hoc signed, not notarized, best-effort**; Intel Macs are out of scope; for `v1.5.0`, build from source)
+  - **LGPL relink kit (Windows & macOS)**: `v<version>-lgpl-relink-kit.zip` (complete application source, LGPL crate & LAME 3.100 sources, license texts, Windows/macOS relinking guides, and SHA-256 manifest)
+
+### macOS (Apple Silicon) Installation & Gatekeeper Workaround
+
+> [!NOTE]
+> **macOS binaries are ad-hoc signed, not notarized, and provided on a best-effort basis.**
+> Because NomaYeah is not notarized via the Apple Developer Program, macOS Gatekeeper will block the first launch of a downloaded app ("Apple could not verify…" or "is damaged and can't be opened").
+
+1. Extract `NomaYeah_<version>_macos-arm64.zip` and copy `NomaYeah.app` into `/Applications`.
+2. Clear the Gatekeeper block using either method:
+   - **Option A (System Settings)**: Try opening `NomaYeah.app` once, dismiss the warning dialog, then open **System Settings → Privacy & Security** and click **Open Anyway** next to the blocked-app notice.
+   - **Option B (Remove the quarantine attribute in Terminal)**:
+     ```bash
+     xattr -dr com.apple.quarantine /Applications/NomaYeah.app
+     ```
+3. Launch `NomaYeah.app`. The bundled MCP stdio server binary is located at `/Applications/NomaYeah.app/Contents/MacOS/nomayeah-mcp`.
 
 ## Key Features
 
@@ -118,7 +135,7 @@ Official support and prebuilt binary releases (Windows NSIS installer and LGPL r
 
 ## Local MCP Server (`nomayeah-mcp.exe`)
 
-The NSIS installer places `nomayeah-mcp.exe` next to `nomayeah.exe` (default `%LOCALAPPDATA%\NomaYeah\nomayeah-mcp.exe`).
+On Windows, the NSIS installer places `nomayeah-mcp.exe` next to `nomayeah.exe` (default `%LOCALAPPDATA%\NomaYeah\nomayeah-mcp.exe`). On macOS (Apple Silicon), copying `NomaYeah.app` into `/Applications` places the server at `/Applications/NomaYeah.app/Contents/MacOS/nomayeah-mcp`.
 
 > [!WARNING]
 > **Fail-Closed security**: If no allowed directory is configured (`--allow-dir`, `NOMAYEAH_ALLOWED_DIRS`, or `--accept-client-roots`), all file operations — including reads — are refused.
@@ -163,14 +180,14 @@ For CLI flags (`--allow-dir`, `--accept-client-roots`, `--read-only`, `--plan-tt
 | UI display & playback preferences | `%APPDATA%\nayuengin\NomaYeah\ui_prefs.json` | Override root via `NOMAYEAH_DATA_DIR` |
 | Direct-edit Undo journal | `%LOCALAPPDATA%\nayuengin\NomaYeah\undo\` | Override root via `NOMAYEAH_DATA_DIR` (GC limit: 20 batches / 500 MiB) |
 
-On macOS / Unix (source builds), NomaYeah uses XDG fallback paths: `$XDG_CONFIG_HOME/nayuengin/NomaYeah/` (default `~/.config/nayuengin/NomaYeah/`) for `presets.json` and `ui_prefs.json`, and `$XDG_DATA_HOME/nayuengin/NomaYeah/undo/` (default `~/.local/share/nayuengin/NomaYeah/undo/`) for the Undo journal — all overridable via `NOMAYEAH_DATA_DIR`.
+On macOS / Unix (prebuilt `.app` and source builds), NomaYeah uses XDG fallback paths: `$XDG_CONFIG_HOME/nayuengin/NomaYeah/` (default `~/.config/nayuengin/NomaYeah/`) for `presets.json` and `ui_prefs.json`, and `$XDG_DATA_HOME/nayuengin/NomaYeah/undo/` (default `~/.local/share/nayuengin/NomaYeah/undo/`) for the Undo journal — all overridable via `NOMAYEAH_DATA_DIR`.
 
 ## Building from Source
 
 ### Prerequisites
 
-- **OS**: Windows 10 (22H2+) / Windows 11 (x64) (official support & prebuilt releases), or macOS (source build & local execution)
-- **Rust**: **1.95 or later** stable (`x86_64-pc-windows-msvc` / macOS) — install via `rustup default stable` (note: the standalone dev tooling crate `xtask/` requires Rust 1.88+)
+- **OS**: Windows 10 (22H2+) / Windows 11 (x64) (official support & prebuilt NSIS installer), or macOS 12+ on Apple Silicon (`aarch64-apple-darwin`, ad-hoc signed / not notarized / best-effort prebuilt `.app` and source builds)
+- **Rust**: **1.95 or later** stable (`x86_64-pc-windows-msvc` / `aarch64-apple-darwin`) — install via `rustup default stable` (note: the standalone dev tooling crate `xtask/` requires Rust 1.88+)
 - **Visual Studio Build Tools 2022 (Windows)**: C++ workload and Windows SDK (MSVC compiles bundled C codecs and `build.rs` invokes `rc.exe` to embed icons and version resources)
 - **Xcode Command Line Tools (macOS)**: `xcode-select --install` (C compiler required for bundled LAME / libvorbis / libogg codecs)
 - **`cargo-deny`**: `cargo install --locked cargo-deny` (required for `cargo xtask verify`)
@@ -188,7 +205,9 @@ cargo run --bin nomayeah-mcp -- --allow-dir <dir>  # Run local MCP stdio server
 cargo xtask verify                                 # Run all 11 quality gates (Windows; see CONTRIBUTING.md for macOS local verification commands)
 cargo xtask notices --check                        # Verify THIRD_PARTY_NOTICES.md matches Cargo.lock (omit --check to regenerate)
 cargo xtask dist-build                             # Build pathless dist binaries (--profile dist) + host-path / static-CRT / bare-PDB audit
-cargo xtask bundle                                 # Build pathless dist binaries + audit + package Windows NSIS installer (target/dist/bundle/nsis/)
+cargo xtask bundle                                 # Windows: build pathless dist binaries + audit + package NSIS installer (target/dist/bundle/nsis/)
+cargo xtask bundle-macos                           # macOS (arm64): pathless dist build + audit + NomaYeah.app + ad-hoc codesign + zip
+cargo xtask verify-macos-bundle --zip <path> --expected-version <X.Y.Z>  # Verify macOS bundle zip, ad-hoc signature & MCP stdio
 cargo xtask audit-paths <path>...                  # Audit files or extracted bundle directories for host personal paths and PE hygiene
 ```
 
@@ -196,9 +215,9 @@ For optional mutation testing (`cargo-mutants`), see [`docs/MUTATION_TESTING.md`
 
 ### Release & LGPL Relink Kit
 
-Each binary GitHub Release on `nayuengin/noma-yeah` uses the `v<version>` tag format (for example `v1.5.0`) and ships two assets: the Windows NSIS installer (`NomaYeah_<version>_x64-setup.exe`) and the matching LGPL relink kit (`v<version>-lgpl-relink-kit.zip`) built from the same tag. Published releases are retained without pruning so recipients of any distributed installer can always obtain its matching LGPL relink kit.
+Each binary GitHub Release on `nayuengin/noma-yeah` uses the `v<version>` tag format (for example `v1.5.0`) and ships three assets built from the same tag: the Windows NSIS installer (`NomaYeah_<version>_x64-setup.exe`), the macOS Apple Silicon app bundle archive (`NomaYeah_<version>_macos-arm64.zip` — ad-hoc signed, not notarized, best-effort), and the shared Windows/macOS LGPL relink kit (`v<version>-lgpl-relink-kit.zip`; `v1.5.0` shipped the Windows NSIS installer and relink kit). Published releases are retained without pruning so recipients of any distributed binary can always obtain its matching LGPL relink kit.
 
-Maintainers can verify or publish a release from a clean, pushed `vX.Y.Z` tag via `cargo xtask release --tag vX.Y.Z` (`--validate-only` and `--no-upload` run preflight or local build/smoke without uploading) or the **Release** GitHub Actions workflow (triggered on `v[0-9]+.[0-9]+.[0-9]+` tag push or manual `workflow_dispatch` with optional `tag` when uniquely determined; an unconditional read-only `--no-upload` dry-run job gates the `publish` job, which alone holds `contents: write` under `environment: release`). Distribution builds run through `[profile.dist]` (`cargo xtask dist-build` / `cargo xtask bundle`) with dynamic `--remap-path-prefix` rules, `/PDBALTPATH:%_PDB%`, preserved `+crt-static`, and automated fail-closed personal-path and PE hygiene checks so build-machine paths are not embedded in shipped artifacts.
+Maintainers can verify or publish a release from a clean, pushed `vX.Y.Z` tag via the **Release** GitHub Actions workflow (triggered on `v[0-9]+.[0-9]+.[0-9]+` tag push or manual `workflow_dispatch` with optional `tag` when uniquely determined; parallel read-only Windows `prepare` and macOS `prepare-macos` build/verification jobs gate the `publish` job, which alone holds `contents: write` under `environment: release` and atomically publishes and SHA-256-verifies all three assets) or locally on Windows via `cargo xtask release --tag vX.Y.Z` (`--validate-only` and `--no-upload` run preflight or local build/smoke without uploading). Distribution builds run through `[profile.dist]` (`cargo xtask dist-build` / `cargo xtask bundle` / `cargo xtask bundle-macos`) with dynamic `--remap-path-prefix` rules (plus `/PDBALTPATH:%_PDB%` and preserved `+crt-static` on Windows, or Apple Clang `-ffile-prefix-map` on macOS) and automated fail-closed personal-path and binary hygiene checks so build-machine paths are not embedded in shipped artifacts.
 
 ## Documentation
 
@@ -212,6 +231,7 @@ Maintainers can verify or publish a release from a clean, pushed `vX.Y.Z` tag vi
 | [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md) | Architecture Decision Records (egui, RIFF, direct editing, MCP, playback) |
 | [`docs/TROUBLESHOOTING.md`](./docs/TROUBLESHOOTING.md) | Known build, verification, and runtime issues |
 | [`docs/WINDOWS_RELINK.md`](./docs/WINDOWS_RELINK.md) | Replacing and relinking `libmp3lame` on Windows |
+| [`docs/MACOS_RELINK.md`](./docs/MACOS_RELINK.md) | Replacing and relinking `libmp3lame` on macOS (Apple Silicon) |
 | [`docs/MUTATION_TESTING.md`](./docs/MUTATION_TESTING.md) | Optional `cargo-mutants` setup and run history |
 | [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md) | Third-party dependency, C codec, embedded notice, and NSIS installer license notices |
 | [`SECURITY.md`](./SECURITY.md) | Vulnerability reporting (GitHub Private Vulnerability Reporting) and threat model |
@@ -229,6 +249,6 @@ NomaYeah is supported by its contributors. Thank you!
 
 NomaYeah's own source code and original icon assets (`assets/icons/`) are licensed under the [MIT License](./LICENSE).
 
-MP3 encoding statically links **LAME 3.100 / libmp3lame** (compiled encoder sources only — primarily `LGPL-2.0-or-later`, with `libmp3lame/gain_analysis.c`/`.h` under `LGPL-2.1-or-later`; optional `mpglib` decoder feature is not enabled or linked into binaries, though the unmodified upstream `lame-3.100/` archive is included in the relink kit) through **mp3lame-sys 0.1.11** and **mp3lame-encoder 0.2.5** (`LGPL-3.0-only`). Every binary release ships a matching `v<version>-lgpl-relink-kit.zip` with complete application source, LGPL crate and LAME sources, license texts, Windows relinking instructions, and a SHA-256 manifest.
+MP3 encoding statically links **LAME 3.100 / libmp3lame** (compiled encoder sources only — primarily `LGPL-2.0-or-later`, with `libmp3lame/gain_analysis.c`/`.h` under `LGPL-2.1-or-later`; optional `mpglib` decoder feature is not enabled or linked into binaries, though the unmodified upstream `lame-3.100/` archive is included in the relink kit) through **mp3lame-sys 0.1.11** and **mp3lame-encoder 0.2.5** (`LGPL-3.0-only`). Every binary release ships a matching `v<version>-lgpl-relink-kit.zip` with complete application source, LGPL crate and LAME sources, license texts, Windows & macOS relinking instructions, and a SHA-256 manifest.
 
-Other notable components include **vorbis_rs** / **libvorbis (aoTuV)** / **libogg** (`BSD-3-Clause`), **flacenc** / **rmcp** / **cpal** (`Apache-2.0`), **Symphonia 0.6.1** (`MPL-2.0`, unmodified, GUI only), **libloading** (`ISC`), **foldhash** (`Zlib`), **dpi** (`Apache-2.0 AND MIT`, including `LICENSE-LIBM-MIT`), **ICU4X** (`Unicode-3.0`), embedded third-party notices (AccessKit Chromium `BSD-3-Clause`, `image` IJG `libjpeg` 9a attribution, W3C keyboard/cursor definitions, Khronos EGL/WGL registries, UCD 16/17 tables), and the **NSIS 3.09** installer runtime and `nsis_tauri_utils.dll` plugin (including its embedded TLS/crypto dependencies). Installed copies include the project license, third-party notices, GNU LGPL/GPL license texts (`GNU-LGPL-2.0.txt`, `GNU-LGPL-2.1.txt`, `GNU-LGPL-3.0.txt`, `GNU-GPL-3.0.txt`), and Windows relinking guide under `legal/`. See [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md) and [`docs/WINDOWS_RELINK.md`](./docs/WINDOWS_RELINK.md).
+Other notable components include **vorbis_rs** / **libvorbis (aoTuV)** / **libogg** (`BSD-3-Clause`), **flacenc** / **rmcp** / **cpal** (`Apache-2.0`), **Symphonia 0.6.1** (`MPL-2.0`, unmodified, GUI only), **libloading** (`ISC`), **foldhash** (`Zlib`), **dpi** (`Apache-2.0 AND MIT`, including `LICENSE-LIBM-MIT`), **ICU4X** (`Unicode-3.0`), embedded third-party notices (AccessKit Chromium `BSD-3-Clause`, `image` IJG `libjpeg` 9a attribution, W3C keyboard/cursor definitions, Khronos EGL/WGL registries, UCD 16/17 tables), and the **NSIS 3.09** installer runtime and `nsis_tauri_utils.dll` plugin (including its embedded TLS/crypto dependencies). Both the Windows installation directory (`legal/`) and the macOS app bundle (`NomaYeah.app/Contents/Resources/legal/`) include the project license, third-party notices, GNU LGPL/GPL license texts (`GNU-LGPL-2.0.txt`, `GNU-LGPL-2.1.txt`, `GNU-LGPL-3.0.txt`, `GNU-GPL-3.0.txt`), and the platform relinking guide. See [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md), [`docs/WINDOWS_RELINK.md`](./docs/WINDOWS_RELINK.md), and [`docs/MACOS_RELINK.md`](./docs/MACOS_RELINK.md).

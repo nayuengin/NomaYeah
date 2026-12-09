@@ -1,10 +1,11 @@
 //! Deterministic generator and freshness checker for `THIRD_PARTY_NOTICES.md`.
 //!
-//! Resolves the exact Windows (`x86_64-pc-windows-msvc`) statically linked runtime crate
-//! graph from `Cargo.lock` via `cargo metadata --format-version 1 --filter-platform
-//! x86_64-pc-windows-msvc --locked`, reads upstream license/notice files directly from
-//! the unpacked Cargo registry cache, and combines them with NomaYeah's bundled C-codec
-//! (LAME / libvorbis / libogg), MPL-2.0 (Symphonia), and NSIS 3.09 legal disclosures.
+//! Resolves the union of the Windows (`x86_64-pc-windows-msvc`) and macOS Apple Silicon
+//! (`aarch64-apple-darwin`) statically linked runtime crate graphs from `Cargo.lock` via
+//! `cargo metadata --format-version 1 --filter-platform <triple> --locked`, reads upstream
+//! license/notice files directly from the unpacked Cargo registry cache, and combines them with
+//! NomaYeah's bundled C-codec (LAME / libvorbis / libogg), MPL-2.0 (Symphonia), and Windows
+//! NSIS 3.09 legal disclosures.
 //!
 //! Usage:
 //! - `cargo xtask notices`          — regenerate `THIRD_PARTY_NOTICES.md`
@@ -29,7 +30,7 @@ use crate::notices_supplemental::{
 };
 use crate::{repo_root, tool_command};
 
-pub const TARGET_TRIPLE: &str = "x86_64-pc-windows-msvc";
+pub const TARGET_TRIPLES: [&str; 2] = ["x86_64-pc-windows-msvc", "aarch64-apple-darwin"];
 const NOTICES_FILE: &str = "THIRD_PARTY_NOTICES.md";
 const USAGE: &str = "usage: cargo xtask notices [--check]";
 
@@ -145,29 +146,59 @@ pub fn render_notices_for_repo(root: &Path) -> Result<String, String> {
     render_notices(&crates)
 }
 
+#[cfg(test)]
 pub(crate) fn metadata_command(root: &Path) -> Command {
+    metadata_command_for_target(root, TARGET_TRIPLES[0])
+}
+
+pub(crate) fn metadata_command_for_target(root: &Path, target: &str) -> Command {
     let mut cmd = tool_command("cargo");
     cmd.args([
         "metadata",
         "--format-version",
         "1",
         "--filter-platform",
-        TARGET_TRIPLE,
+        target,
         "--locked",
     ])
     .current_dir(root);
     cmd
 }
 
-/// Resolves all statically linked Windows normal runtime crates (excluding proc-macro-only crates).
+/// Resolves the union of statically linked normal runtime crates across all distributed binary
+/// targets (`x86_64-pc-windows-msvc` and `aarch64-apple-darwin`), excluding proc-macro-only crates.
 pub fn resolve_runtime_crates(root: &Path) -> Result<Vec<RuntimeCrate>, String> {
-    let output = metadata_command(root)
+    let mut by_key: BTreeMap<(String, String), RuntimeCrate> = BTreeMap::new();
+    for target in TARGET_TRIPLES {
+        for crate_info in resolve_runtime_crates_for_target(root, target)? {
+            by_key
+                .entry((crate_info.name.clone(), crate_info.version.clone()))
+                .or_insert(crate_info);
+        }
+    }
+
+    let mut result: Vec<RuntimeCrate> = by_key.into_values().collect();
+    result.sort_by(|a, b| {
+        a.name
+            .to_ascii_lowercase()
+            .cmp(&b.name.to_ascii_lowercase())
+            .then_with(|| a.name.cmp(&b.name))
+            .then_with(|| a.version.cmp(&b.version))
+    });
+    Ok(result)
+}
+
+fn resolve_runtime_crates_for_target(
+    root: &Path,
+    target: &str,
+) -> Result<Vec<RuntimeCrate>, String> {
+    let output = metadata_command_for_target(root, target)
         .output()
         .map_err(|err| format!("cannot run `cargo metadata`: {err}"))?;
     if !output.status.success() {
         let stderr = String::from_utf8_lossy(&output.stderr).trim().to_owned();
         return Err(format!(
-            "`cargo metadata --filter-platform {TARGET_TRIPLE} --locked` failed ({}): {stderr}",
+            "`cargo metadata --filter-platform {target} --locked` failed ({}): {stderr}",
             output.status
         ));
     }
@@ -238,14 +269,6 @@ pub fn resolve_runtime_crates(root: &Path) -> Result<Vec<RuntimeCrate>, String> 
             manifest_dir,
         });
     }
-
-    result.sort_by(|a, b| {
-        a.name
-            .to_ascii_lowercase()
-            .cmp(&b.name.to_ascii_lowercase())
-            .then_with(|| a.name.cmp(&b.name))
-            .then_with(|| a.version.cmp(&b.version))
-    });
     Ok(result)
 }
 
@@ -621,24 +644,31 @@ pub fn render_notices(crates: &[RuntimeCrate]) -> Result<String, String> {
             .then_with(|| text_a.cmp(text_b))
     });
 
-    let mut out: Vec<String> = Vec::new();
-    out.push("# Third-Party Notices".to_owned());
-    out.push(String::new());
-    out.push(
+    let mut out: Vec<String> = vec![
+        "# Third-Party Notices".to_owned(),
+        String::new(),
         "NomaYeah is distributed under the MIT License (`Copyright (c) 2026 nayuengin`; \
          repository: `LICENSE`, installed copy: `LICENSE-MIT.txt` alongside this file in \
-         `legal/`, relink kit: `legal/LICENSE`). The Windows installer \
-         (`NomaYeah_<version>_x64-setup.exe`) ships two executables — the desktop GUI \
-         (`nomayeah.exe`) and the local MCP stdio server (`nomayeah-mcp.exe`) — both statically \
-         linked against `wav_silence_normalizer_lib`."
+         `legal/`, relink kit: `legal/LICENSE`). Both the Windows installer \
+         (`NomaYeah_<version>_x64-setup.exe`, shipping `nomayeah.exe` and `nomayeah-mcp.exe`) and \
+         the macOS Apple Silicon app bundle archive (`NomaYeah_<version>_macos-arm64.zip`, \
+         shipping `NomaYeah.app/Contents/MacOS/nomayeah` and \
+         `NomaYeah.app/Contents/MacOS/nomayeah-mcp`) ship the desktop GUI and the local MCP stdio \
+         server, both statically linked against `wav_silence_normalizer_lib`."
             .to_owned(),
-    );
-    out.push(String::new());
+        String::new(),
+    ];
+    let targets_label = TARGET_TRIPLES
+        .iter()
+        .map(|t| format!("`{t}`"))
+        .collect::<Vec<_>>()
+        .join(" + ");
     out.push(format!(
-        "> **Reproducibility**: This file is generated deterministically from `Cargo.lock` for \
-         target `{TARGET_TRIPLE}` ({} statically linked runtime crates, excluding compile-time-only \
-         proc-macros) plus verified supplemental disclosures for non-crate installer components, \
-         source-embedded notices, generated bindings, and Unicode data tables by running:",
+        "> **Reproducibility**: This file is generated deterministically from `Cargo.lock` as the \
+         union of distributed binary targets {targets_label} ({} statically linked runtime crates, \
+         excluding compile-time-only proc-macros) plus verified supplemental disclosures for \
+         non-crate installer components, source-embedded notices, generated bindings, and Unicode \
+         data tables by running:",
         crates.len()
     ));
     out.push(">".to_owned());
@@ -683,11 +713,15 @@ pub fn render_notices(crates: &[RuntimeCrate]) -> Result<String, String> {
             .to_owned(),
     );
     out.push(
-        "- **Use**: `mp3lame-sys` compiles only the 20 `libmp3lame` encoder C sources enumerated in \
-         `mp3lame-sys/build.rs` (`lame-3.100/libmp3lame/*.c` and `vector/xmm_quantize_sub.c`) with \
-         MSVC and statically links them into both Windows executables (`nomayeah.exe` and \
-         `nomayeah-mcp.exe`). The optional `decoder` feature (`mpglib`) is **not** enabled, so \
-         `mpglib` is not compiled or linked into the shipped binaries."
+        "- **Use**: On Windows, `mp3lame-sys` compiles only the 20 `libmp3lame` encoder C sources \
+         enumerated in `mp3lame-sys/build.rs` (`lame-3.100/libmp3lame/*.c` and \
+         `vector/xmm_quantize_sub.c`) with MSVC and statically links them into both Windows \
+         executables (`nomayeah.exe` and `nomayeah-mcp.exe`). On macOS (`aarch64-apple-darwin`), \
+         `mp3lame-sys` builds `libmp3lame` statically via `autotools` (`--disable-decoder \
+         --disable-shared --enable-static --disable-frontend --with-pic`) and links it into both \
+         macOS executables (`nomayeah` and `nomayeah-mcp`). The optional `decoder` feature \
+         (`mpglib`) is **not** enabled on either platform, so `mpglib` is not compiled or linked \
+         into any shipped binary."
             .to_owned(),
     );
     out.push(
@@ -736,10 +770,12 @@ pub fn render_notices(crates: &[RuntimeCrate]) -> Result<String, String> {
          License v2 (`legal/licenses/GNU-LGPL-2.0.txt`), the GNU Lesser General Public License \
          v2.1 (`legal/licenses/GNU-LGPL-2.1.txt`), the GNU Lesser General Public License v3 \
          (`legal/licenses/GNU-LGPL-3.0.txt`), the GNU General Public License v3 \
-         (`legal/licenses/GNU-GPL-3.0.txt`), and the Windows relinking guide \
-         (`legal/WINDOWS_RELINK.md` — repository path: `docs/WINDOWS_RELINK.md`; relink kit path: \
-         `legal/docs/WINDOWS_RELINK.md`). The exact same documents and complete corresponding \
-         source are included in the relink kit."
+         (`legal/licenses/GNU-GPL-3.0.txt`), and the platform relinking guide \
+         (`legal/WINDOWS_RELINK.md` on Windows — repository path: `docs/WINDOWS_RELINK.md`, \
+         relink kit path: `legal/docs/WINDOWS_RELINK.md`; `Contents/Resources/legal/MACOS_RELINK.md` \
+         in `NomaYeah.app` on macOS — repository path: `docs/MACOS_RELINK.md`, relink kit path: \
+         `legal/docs/MACOS_RELINK.md`). The exact same documents and complete corresponding \
+         source are included in the shared cross-platform relink kit."
             .to_owned(),
     );
     out.push(String::new());
@@ -1059,7 +1095,12 @@ pub fn render_notices(crates: &[RuntimeCrate]) -> Result<String, String> {
     let ak_ver = optional_crate_version(crates, "accesskit");
     let ak_consumer_ver = optional_crate_version(crates, "accesskit_consumer");
     let ak_win_ver = optional_crate_version(crates, "accesskit_windows");
-    if ak_ver.is_some() || ak_consumer_ver.is_some() || ak_win_ver.is_some() {
+    let ak_macos_ver = optional_crate_version(crates, "accesskit_macos");
+    if ak_ver.is_some()
+        || ak_consumer_ver.is_some()
+        || ak_win_ver.is_some()
+        || ak_macos_ver.is_some()
+    {
         out.push(
             "### 5.1 AccessKit — Chromium-Derived Accessibility Code (`BSD-3-Clause`, `LICENSE.chromium`)"
                 .to_owned(),
@@ -1082,8 +1123,14 @@ pub fn render_notices(crates: &[RuntimeCrate]) -> Result<String, String> {
                 "`accesskit_windows {v}` (`src/node.rs:6-9`, Copyright 2021 The Chromium Authors)"
             ));
         }
+        if let Some(v) = ak_macos_ver {
+            ak_list.push(format!(
+                "`accesskit_macos {v}` (`src/node.rs:6-9`, Copyright 2018 The Chromium Authors)"
+            ));
+        }
         out.push(format!(
-            "- **Applies to** (used by Windows UI Automation in `nomayeah.exe`): {}.",
+            "- **Applies to** (used by Windows UI Automation in `nomayeah.exe` and macOS \
+             NSAccessibility in `NomaYeah.app`): {}.",
             ak_list.join("; ")
         ));
         out.push(
@@ -1350,14 +1397,17 @@ pub fn render_notices(crates: &[RuntimeCrate]) -> Result<String, String> {
             .to_owned(),
     );
     out.push(
-        "- **Rust Standard Library and MSVC C Runtime (`+crt-static`)**: the compiled Windows \
-         executables statically link the Rust Standard Library (`core`, `alloc`, `std` — \
-         `Apache-2.0 OR MIT`, see <https://www.rust-lang.org/policies/licenses> and \
+        "- **Rust Standard Library, MSVC CRT (`+crt-static`), and macOS System Frameworks**: the \
+         compiled Windows executables statically link the Rust Standard Library (`core`, `alloc`, \
+         `std` — `Apache-2.0 OR MIT`, see <https://www.rust-lang.org/policies/licenses> and \
          `share/doc/rust/COPYRIGHT-library.html` in the Rust toolchain used to build the release) \
          and the Microsoft Visual C++ Runtime static libraries via `.cargo/config.toml` \
          (`target-feature=+crt-static`; governed by the Visual Studio redistributable terms at \
          <https://learn.microsoft.com/en-us/cpp/windows/determining-which-dlls-to-redistribute?view=msvc-170>). \
-         The compiler toolchain itself is not redistributed."
+         The compiled macOS (`aarch64-apple-darwin`) executables statically link the Rust Standard \
+         Library and dynamically link standard Apple macOS system frameworks (`AppKit`, \
+         `CoreAudio`, `AudioToolbox`, `CoreFoundation`, `CoreGraphics`, `Metal`, `QuartzCore`, \
+         etc.) provided by macOS. The compiler toolchain itself is not redistributed."
             .to_owned(),
     );
     out.push(
@@ -1386,7 +1436,7 @@ pub fn render_notices(crates: &[RuntimeCrate]) -> Result<String, String> {
 
     // Section 7: Complete table of statically linked runtime Rust crates
     out.push(format!(
-        "## 7. Statically Linked Rust Crates ({} crates, `{TARGET_TRIPLE}`)",
+        "## 7. Statically Linked Rust Crates ({} crates, {targets_label})",
         crates.len()
     ));
     out.push(String::new());
@@ -1716,7 +1766,9 @@ mod tests {
 
         // No broken relative Markdown file links across repository / installed legal/ / relink kit layouts.
         assert!(
-            !doc.contains("](LICENSE)") && !doc.contains("](docs/WINDOWS_RELINK.md)"),
+            !doc.contains("](LICENSE)")
+                && !doc.contains("](docs/WINDOWS_RELINK.md)")
+                && !doc.contains("](docs/MACOS_RELINK.md)"),
             "THIRD_PARTY_NOTICES.md must not contain layout-dependent relative Markdown links"
         );
 
