@@ -1500,14 +1500,17 @@ mod tests {
             PathBuf::from(r"\\server\share\dir")
         );
 
-        let root = Path::new(r"D:\work\repo");
+        #[cfg(windows)]
+        let (root, abs_target) = (Path::new(r"D:\work\repo"), r"D:\shared-target");
+        #[cfg(not(windows))]
+        let (root, abs_target) = (Path::new("/work/repo"), "/shared-target");
         assert_eq!(
             resolve_cargo_target_dir(root, None).unwrap(),
             root.join("target")
         );
         assert_eq!(
-            resolve_cargo_target_dir(root, Some(OsStr::new(r"D:\shared-target"))).unwrap(),
-            PathBuf::from(r"D:\shared-target")
+            resolve_cargo_target_dir(root, Some(OsStr::new(abs_target))).unwrap(),
+            PathBuf::from(abs_target)
         );
         assert_eq!(
             resolve_cargo_target_dir(root, Some(OsStr::new("custom-target"))).unwrap(),
