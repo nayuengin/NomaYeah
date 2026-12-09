@@ -350,22 +350,24 @@ pub fn validate_output_dir(path: &Path) -> AppResult<()> {
 
 /// Returns `true` when an I/O error represents a write-permission denial or a
 /// read-only filesystem (`ERROR_ACCESS_DENIED` = 5, `ERROR_WRITE_PROTECT` = 19 on Windows).
+#[cfg(windows)]
 #[must_use]
 pub(crate) fn is_write_denied_error(source: &std::io::Error) -> bool {
-    if matches!(
+    matches!(
         source.kind(),
         ErrorKind::PermissionDenied | ErrorKind::ReadOnlyFilesystem
-    ) {
-        return true;
-    }
-    #[cfg(windows)]
-    {
-        matches!(source.raw_os_error(), Some(5 | 19))
-    }
-    #[cfg(not(windows))]
-    {
-        false
-    }
+    ) || matches!(source.raw_os_error(), Some(5 | 19))
+}
+
+/// Returns `true` when an I/O error represents a write-permission denial or a
+/// read-only filesystem.
+#[cfg(not(windows))]
+#[must_use]
+pub(crate) fn is_write_denied_error(source: &std::io::Error) -> bool {
+    matches!(
+        source.kind(),
+        ErrorKind::PermissionDenied | ErrorKind::ReadOnlyFilesystem
+    )
 }
 
 /// Verifies that the current process can create and remove a file inside `path`.
@@ -589,20 +591,17 @@ pub(crate) fn windows_utf16_len(path: &Path) -> usize {
     path.to_string_lossy().encode_utf16().count()
 }
 
+#[cfg(windows)]
 pub(crate) fn is_reparse_or_symlink(metadata: &std::fs::Metadata) -> bool {
-    if metadata.file_type().is_symlink() {
-        return true;
-    }
-    #[cfg(windows)]
-    {
-        use std::os::windows::fs::MetadataExt;
-        const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x400;
-        metadata.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0
-    }
-    #[cfg(not(windows))]
-    {
-        false
-    }
+    use std::os::windows::fs::MetadataExt;
+    const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x400;
+    metadata.file_type().is_symlink()
+        || metadata.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0
+}
+
+#[cfg(not(windows))]
+pub(crate) fn is_reparse_or_symlink(metadata: &std::fs::Metadata) -> bool {
+    metadata.file_type().is_symlink()
 }
 
 /// Returns `true` when `metadata` represents an existing real directory, or—on
